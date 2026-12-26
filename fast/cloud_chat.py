@@ -47,11 +47,11 @@ def credential():
 clients=threading.local()
 class IncompleteReply(ValueError):pass
 
-def complete(messages,grade=False):
+def complete(messages,grade=False,budget=512):
     if not hasattr(clients,'http'):
         clients.http=requests.Session()
         clients.http.trust_env=False
-    data=dict(model='deepseek-flash',messages=messages,temperature=0,thinking={'type':'disabled'},max_tokens=8 if grade else 512)
+    data=dict(model='deepseek-flash',messages=messages,temperature=0,thinking={'type':'disabled'},max_tokens=8 if grade else budget)
     if not grade:data['response_format']={'type':'json_object'}
     try:
         res=clients.http.post('https://api.deepseek.com/chat/completions',json=data,
@@ -70,7 +70,11 @@ def complete(messages,grade=False):
     except (ValueError,AttributeError,TypeError,KeyError,IndexError):
         raise IncompleteReply('未收到完整台词，请重试') from None
 
+from journal import Journal
+journal = Journal(memory, lock, complete)
+
 class Input(BaseModel):
+    diary:bool=True
     window:int=Field(default=12,ge=1,le=20)
     semantic:bool=True
     auto_memory:bool=False
@@ -170,7 +174,9 @@ def dialogue(req):
             except Exception:pass
         if req.session:
             try:
-                memory.save(text,text,event,req.persist,req.auto_memory)
+                memory.save(text,text,event,req.persist,False)
+                if req.persist:
+                    journal.enqueue(req.auto_memory,req.diary)
             except Exception:event['save_failed']=True
             # Memory.save keeps the spoken line in SQLite. Only the in-memory
             # conversation needs the original assistant JSON, including subtitles.
@@ -193,7 +199,13 @@ def manage(req:Change,x_luna_desktop:str=Header()):
     try:
         with lock:
             result=memory.manage(**req.model_dump())
+            if req.confirmed and req.action in ('history','all','facts'):
+                with closing(memory.connect()) as db,db:
+                    db.execute("UPDATE reflection_jobs SET done=1 WHERE done=0")
+                    if req.action in ('history','all'):
+                        db.execute("DELETE FROM diaries")
             if req.action not in ('list','preview'):affection.clear()
+            result.update(journal.listing())
             return result
     except ValueError as e:raise HTTPException(422,str(e))
 

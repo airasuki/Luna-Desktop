@@ -89,8 +89,8 @@ int main(int argc, char *argv[]) {
       for(auto *box:fields)if(box->findText("生日")>=0)loaded=true;
       auto *recent=panel.findChild<QSpinBox*>("recentTurns");
       auto *semantic=panel.findChild<QCheckBox*>("semanticNotes");
-      app.exit(loaded && slider && slider->maximum()==3 && panel.findChildren<QListWidget*>().size()==3 &&
-               panel.tabs->count()==5 && recent && recent->maximum()==20 && semantic && semantic->isEnabled()?0:17);
+      app.exit(loaded && slider && slider->maximum()==3 && panel.findChildren<QListWidget*>().size()==4 &&
+               panel.tabs->count()==6 && recent && recent->maximum()==20 && semantic && semantic->isEnabled()?0:17);
     });
     timer.start(100);
     QTimer::singleShot(10000,&app,[&]{app.exit(18);});

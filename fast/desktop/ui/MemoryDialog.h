@@ -28,7 +28,8 @@ class MemoryDialog : public QDialog {
   QLabel availability;
   QLabel info,notice;
   QCheckBox save{"保存聊天记录"},allow{"允许手动写入"},automatic{"自动记忆"};
-  QListWidget history,facts,notes;
+  QListWidget history,facts,notes,diaries;
+  QCheckBox diary{"每天写日记"};
   QLineEdit search;
   QPushButton createNote{"新增记忆"},editNote{"编辑选中记忆"},excerpt{"摘录到记忆库"};
   QComboBox field,value;
@@ -77,6 +78,13 @@ class MemoryDialog : public QDialog {
         entry->setData(Qt::UserRole+1,a[1].toString());
         entry->setToolTip(Qt::convertFromPlainText(a[4].toString()+(a[5].isNull()?"":"\n关联原聊天，删除原记录时会一起删除")));
       }
+      diaries.clear();
+      for(auto item:data["diaries"].toArray()){
+        auto a=item.toArray();
+        diaries.addItem(a[0].toString()+"  更新于 "+a[2].toString()+"\n"+a[1].toString());
+      }
+      if(data["pending"].toInt()>0)notice.setText("后台正在整理记忆与日记，稍后点击刷新。");
+      if(!data["journal_error"].toString().isEmpty())notice.setText(data["journal_error"].toString());
       filterNotes(search.text());
       for(const auto &item:rows){
         auto a=item.toArray();
@@ -179,9 +187,12 @@ public:
     allow.setChecked(settings.value("allow_memory",true).toBool());enableWrite(allow.isChecked());
     automatic.setChecked(settings.value("auto_memory",true).toBool()&&save.isChecked());
     automatic.setEnabled(save.isChecked());
-    automatic.setToolTip("仅从新保存的用户消息识别明确偏好和部分经历。不会覆盖已有个人资料。");
+    automatic.setToolTip("通过 DeepSeek 在后台提取重要信息和更新自动资料，手动资料优先。会额外消耗 API 用量。");
     connect(&automatic,&QCheckBox::toggled,this,[this](bool on){settings.setValue("auto_memory",on);});
     connect(&save,&QCheckBox::toggled,this,[this](bool on){QSignalBlocker guard(&automatic);automatic.setEnabled(on);automatic.setChecked(on && settings.value("auto_memory",true).toBool());});
+    diary.setChecked(settings.value("daily_diary",true).toBool());
+    connect(&diary,&QCheckBox::toggled,this,[this](bool on){settings.setValue("daily_diary",on);});
+    options->addWidget(&diary);
     options->addWidget(&save);options->addWidget(&automatic);options->addWidget(&allow);
     connect(&save,&QCheckBox::toggled,this,[this](bool on){settings.setValue("save_history",on);});
     connect(&allow,&QCheckBox::toggled,this,[this](bool on){settings.setValue("allow_memory",on);enableWrite(on);});
@@ -196,6 +207,15 @@ public:
     tabs->addTab(log,"聊天记录");tabs->addTab(mem,"个人资料");tabs->addTab(book,"记忆库");
     auto *display=new QWidget;
     tabs->addTab(display,"外观与操作");
+    auto *journalPage=new QWidget;
+    tabs->addTab(journalPage,"露娜日记");
+    auto *journalLayout=new QVBoxLayout(journalPage);
+    journalLayout->addWidget(new QLabel("当天有保存的聊天时自动写日记，同一天持续更新。关闭后待处理内容会在下次启动补写。"));
+    diaries.setWordWrap(true);
+    journalLayout->addWidget(&diaries);
+    auto *refreshDiary=new QPushButton("刷新日记与记忆");
+    journalLayout->addWidget(refreshDiary);
+    connect(refreshDiary,&QPushButton::clicked,this,[this]{ask({{"action","list"}});});
     appearance=new QFormLayout(display);
     appearance->setContentsMargins(22,22,22,22);appearance->setSpacing(18);
     auto *n=new QVBoxLayout(book);
@@ -233,7 +253,7 @@ public:
     button(bar,"删除选中记录",[this]{
       if(history.currentRow()>=0)removeData("delete","删除这轮对话及从中确认的记忆？",rows.at(history.currentRow()).toArray()[0].toInt());
     });
-    m->addWidget(new QLabel("每类保留一条。手动确认可替换旧值，自动记忆只补空缺。其他内容请到记忆库添加。"));
+    m->addWidget(new QLabel("每类保留一条。自动资料会随明确的新信息更新，手动资料优先。其他内容请到记忆库添加。"));
     m->addWidget(&facts);
     auto *entry=new QHBoxLayout;m->addLayout(entry);
     entry->addWidget(&field);entry->addWidget(&value,1);entry->addWidget(&add);

@@ -23,4 +23,4 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-start "" /D "%CD%\client\build" "%CD%\client\build\luna_memory35.exe"
+start "" /D "%CD%\client\build" "%CD%\client\build\luna_diary.exe"

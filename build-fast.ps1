@@ -21,7 +21,7 @@ $includes | Set-Content unity.cpp -Encoding ascii
 Push-Location app
 windres.exe app.rc -O coff -o ../icon.o
 Pop-Location
-g++.exe @flags -mwindows unity.cpp icon.o "-L$qt/lib" -lQt6Widgets -lQt6Multimedia -lQt6Gui -lQt6Network -lQt6Core -lshell32 -luser32 -lcrypt32 -o "$bin/luna_memory35.exe"
+g++.exe @flags -mwindows unity.cpp icon.o "-L$qt/lib" -lQt6Widgets -lQt6Multimedia -lQt6Gui -lQt6Network -lQt6Core -lshell32 -luser32 -lcrypt32 -o "$bin/luna_diary.exe"
 if($LASTEXITCODE){throw "build failed"}
 
 

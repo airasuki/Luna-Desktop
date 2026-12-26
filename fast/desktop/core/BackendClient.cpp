@@ -51,6 +51,7 @@ void BackendClient::submit(const QString& userText) {
     payload["window"]=settings.value("recent_turns",12).toInt();
     payload["semantic"]=settings.value("semantic_notes",true).toBool();
     payload["persist"]=settings.value("save_history",true).toBool();
+    payload["diary"]=payload["persist"].toBool() && settings.value("daily_diary",true).toBool();
     payload["auto_memory"]=payload["persist"].toBool() && settings.value("auto_memory",true).toBool();
   }
   auto* rep = nam_->post(req, QJsonDocument(payload).toJson(QJsonDocument::Compact));

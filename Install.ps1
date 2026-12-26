@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$base = 'https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0'
+$base = 'https://github.com/airasuki/Luna-Desktop/releases/download/v3.6.0'
 if ($PSScriptRoot.StartsWith('\\') -or $PSScriptRoot.Length -gt 80) { throw 'Please extract to a short local folder, e.g. D:\Luna' }
 if (-not (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue)) {throw 'NVIDIA driver required. Install the NVIDIA driver first.'}
 $driver = Get-Command nvidia-smi.exe -ErrorAction Stop
@@ -48,7 +48,7 @@ foreach ($part in $parts) {
     if (Test-Path -LiteralPath $marker) {continue}
     Write-Host "正在安装 $($part.name)，首次总下载约 5 GB。中断后可双击 Luna.cmd 继续。"
     if (!(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -ne $part.size) {
-        & curl.exe --fail --location --retry 4 --connect-timeout 30 --speed-limit 512 --speed-time 90 --continue-at - --output $file "$base/$($part.name)"
+        & curl.exe --fail --location --retry 4 --connect-timeout 30 --speed-limit 512 --speed-time 90 --continue-at - --output $file $(if ($part.url) {$part.url} else {"$base/$($part.name)"})
         if ($LASTEXITCODE -ne 0) {throw "Download interrupted. Run Luna.cmd again. $file"}
     }
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $part.sha256) {
@@ -63,4 +63,4 @@ $cfg = Join-Path $PSScriptRoot 'app\pyvenv.cfg'
 [IO.File]::WriteAllText($cfg, "home = $PSScriptRoot\python`ninclude-system-site-packages = false`nversion = 3.12.14`n", [Text.UTF8Encoding]::new($false))
 & .\app\Scripts\python.exe -I -c "import torch, torchaudio, fastapi, sys; print(torch.cuda.get_device_name(0)); print(torch.ones(1,device='cuda').item())"
 if ($LASTEXITCODE -ne 0) {throw 'CUDA check failed. Please update the NVIDIA driver.'}
-New-Item -ItemType File -Path .installed-350 -Force | Out-Null
+New-Item -ItemType File -Path .installed-360 -Force | Out-Null
