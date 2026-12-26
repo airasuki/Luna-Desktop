@@ -12,6 +12,30 @@
 2. 将上面的启动包解压到简短、可写的本地目录，例如 `D:\Luna`，双击 **Luna.cmd**。首次自动从 GitHub 下载约 5 GB 文件，逐包校验和解压。下载中断后重新双击即可继续。以后也用同一个文件启动。
 3. 首次弹窗中填写你自己的 [DeepSeek API Key](https://platform.deepseek.com/api_keys)。以后可右键露娜 → DeepSeek 设置更换。
 
+## 手动下载资源
+
+如果启动器自动下载速度较慢，也可以先用浏览器、下载器或其他支持断点续传的工具手动下载下面的资源。以下链接对应当前启动器使用的 **v3.5.0** 资源：
+
+| 文件 | 大小（约） | 下载 |
+|---|---:|---|
+| `base0.zip` | 422 MiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/base0.zip) |
+| `cuda0.zip` | 661 MiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda0.zip) |
+| `cuda1.zip` | 1.06 GiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda1.zip) |
+| `cuda2.zip` | 976 MiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda2.zip) |
+| `cuda3.zip` | 115 MiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda3.zip) |
+| `pet.zip` | 85 MiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/pet.zip) |
+| `torch0.zip` | 51 MiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/torch0.zip) |
+| `voice0.zip` | 1.31 GiB | [直接下载](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/voice0.zip) |
+
+手动下载后，**不要解压或重命名 ZIP 文件**，按以下步骤操作：
+
+1. 在 `Luna.cmd` 所在目录中创建 `downloads` 文件夹（如果还没有）。
+2. 将下载好的 ZIP 文件全部放入该文件夹，文件名保持与表格一致。
+3. 双击 `Luna.cmd`。启动器会读取 `packages.json`，检查文件大小并逐个验证 SHA-256；验证通过后自动解压并继续安装。
+4. 如果文件不完整或校验失败，启动器会提示错误并删除校验失败的文件。重新下载对应文件后再次运行即可。
+
+可以只手动下载部分文件，剩余资源仍由启动器自动下载。手动下载和自动下载使用同一套文件清单及校验流程。
+
 [Releases](https://github.com/airasuki/Luna-Desktop/releases) 里的其他 ZIP 由启动器自动处理。GitHub 的 Source code 是开发用源码。程序自带 Python、Qt、PyTorch、语音模型和记忆检索模型，在 Windows 本机运行，无需另装 WSL。
 
 ## 和露娜相处
