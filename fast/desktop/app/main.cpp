@@ -85,11 +85,12 @@ int main(int argc, char *argv[]) {
       if(!panel.isEnabled())return;
       auto *slider=panel.findChild<QSlider*>();
       auto fields=panel.findChildren<QComboBox*>();
-      bool loaded=false;
+      bool loaded=false,versions=false;
+      for(auto *box:fields)if(box->findText("V1.0")>=0 && box->findText("V1.1")>=0 && box->findText("V1.2")>=0)versions=true;
       for(auto *box:fields)if(box->findText("生日")>=0)loaded=true;
       auto *recent=panel.findChild<QSpinBox*>("recentTurns");
       auto *semantic=panel.findChild<QCheckBox*>("semanticNotes");
-      app.exit(loaded && slider && slider->maximum()==3 && panel.findChildren<QListWidget*>().size()==4 &&
+      app.exit(loaded && versions && slider && slider->maximum()==3 && panel.findChildren<QListWidget*>().size()==4 &&
                panel.tabs->count()==6 && recent && recent->maximum()==20 && semantic && semantic->isEnabled()?0:17);
     });
     timer.start(100);

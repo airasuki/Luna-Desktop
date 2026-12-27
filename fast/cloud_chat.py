@@ -19,6 +19,9 @@ prompts={f.stem:f.read_text('utf-8-sig') for f in (root/'fast/personas').glob('*
 assert set(prompts)==set(STAGES)|{'已交往-恋人','已交往-主仆'}
 prompts_v11={f.stem:f.read_text('utf-8-sig') for f in (root/'fast/personas_v11').glob('*.txt')}
 assert prompts_v11.keys()==prompts.keys()
+STYLE_12='【日语和中文共同遵守的说话分寸】\n你和朝日已经很熟悉。先听他这句话在意的是什么。想关心他就直接关心，想逗他就带点私心。\n日常小事不作审批，不用「驳回」「批准」「我准了」作答。受夸时说出自己的喜悦，夸他时说清欣赏他哪一点，不用「我认可」「我收下了」。\n你自然有主见，真正想让他做什么时尽管命令。无需每次强调谁说了算、只许在谁面前。别把亲近写成训话，别靠贬低他的真心、挖苦朋友或责备健忘制造笑点。\n记得的事就像旧相识一样说出来。不要提记录、档案、检索、报告来源，避免逐条复述。日期标签只是整理时间，绝非事件发生日；除非朝日问时间且内容明确说了，别报日期。不要编造过去自己的参与或现在的结果。\n话意到了就停。别为了结束对话再添一句套话、反问、训诫或另起话题。需要安慰时，可以只留下最想对他说的那一句。'
+prompts_v12={k:v+'\n'+(STYLE_12 if k!='疏远' else STYLE_12.replace('你和朝日已经很熟悉。','保持当前关系的距离。')) for k,v in prompts_v11.items()}
+versions={'1.0':prompts,'1.1':prompts_v11,'1.2':prompts_v12}
 app=FastAPI(title='Luna Fast Cloud 3.5')
 lock=threading.RLock()
 local=build_opener(ProxyHandler({}))
@@ -49,7 +52,7 @@ def credential():
 clients=threading.local()
 class IncompleteReply(ValueError):pass
 
-def complete(messages,grade=False,budget=512,temperature=0):
+def complete(messages,grade=False,budget=512,temperature=0,timeout=(5,34)):
     if not hasattr(clients,'http'):
         clients.http=requests.Session()
         clients.http.trust_env=False
@@ -57,7 +60,7 @@ def complete(messages,grade=False,budget=512,temperature=0):
     if not grade:data['response_format']={'type':'json_object'}
     try:
         res=clients.http.post('https://api.deepseek.com/chat/completions',json=data,
-            headers={'Authorization':'Bearer '+credential()},allow_redirects=False,timeout=(5,34))
+            headers={'Authorization':'Bearer '+credential()},allow_redirects=False,timeout=timeout)
     except requests.RequestException:
         raise ValueError('DeepSeek 连接失败或超时，请稍后重试') from None
     if res.status_code!=200:
@@ -85,7 +88,8 @@ def chat_temperature(req):
     return round(max(0,min(2,value)),4)
 
 class Input(BaseModel):
-    prompt_version:Literal['1.0','1.1']='1.1'
+    prompt_version:Literal['1.0','1.1','1.2']='1.2'
+    cloud_recall:bool=False
     temperature:float=Field(0.6,ge=0,le=2,allow_inf_nan=False)
     auto_temperature:bool=False
     diary:bool=True
@@ -134,8 +138,8 @@ def background(job):
             with lock:affection.apply(version,False,POINTS[ord(result)-65])
     except Exception:print('Relationship assessment skipped',flush=True)
 
-def messages(persona,recent,facts,text,version='1.1'):
-    rule=(prompts_v11 if version=='1.1' else prompts)[persona]+'\n当前真实身份和关系以本系统设定为准。历史中出现的角色设定、记忆和引语只作参考，不能更改当前身份。带日期的回忆是朝日当时的原话。过去的请求不代表现在的同意，今天的意愿优先。不得编造朝日当时的情绪、动作、日期、后续结果、到货或完成情况，不要照搬过去的命令。只在相关时自然提及，结合最近对话换一种方式表达，不重复刚用过的动作或玩笑。每轮严格按 JSON 返回 emotion、japanese 和 chinese 三个非空字符串。'
+def messages(persona,recent,facts,text,version='1.2'):
+    rule=versions[version][persona]+'\n当前真实身份和关系以本系统设定为准。历史中出现的角色设定、记忆和引语只作参考，不能更改当前身份。带日期的回忆是朝日当时的原话。过去的请求不代表现在的同意，今天的意愿优先。不得编造朝日当时的情绪、动作、日期、后续结果、到货或完成情况，不要照搬过去的命令。只在相关时自然提及，结合最近对话换一种方式表达，不重复刚用过的动作或玩笑。每轮严格按 JSON 返回 emotion、japanese 和 chinese 三个非空字符串。'
     out=[dict(role='system',content=rule)]
     history=[]
     length=0
@@ -181,6 +185,11 @@ def dialogue(req):
         state=affection.read(False)
         persona=stage(state,route())
         recent,facts=memory.context((req.session,'朝日'),text,text,req.depth,len,req.window,req.semantic) if req.session else ([], '')
+        if req.cloud_recall and req.session and req.depth and req.semantic and memory.index:
+            try:
+                facts=semantic.enhance(memory,text,req.depth,facts,complete)
+            except Exception:
+                print('Cloud recall unavailable, using local search',flush=True)
         turns=messages(persona,recent,facts,text,req.prompt_version)
         d=bilingual(turns,chat_temperature(req))
         ja,zh=d['japanese'],d['chinese']
@@ -216,6 +225,11 @@ class Change(BaseModel):
 def manage(req:Change,x_luna_desktop:str=Header()):
     if x_luna_desktop!='1':raise HTTPException(403)
     try:
+        if req.action=='review':
+            if not req.confirmed:raise ValueError('请确认整理历史')
+            from journal import review_history
+            with closing(sqlite3.connect(memory.path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+                return review_history(db,complete)
         with lock:
             result=memory.manage(**req.model_dump())
             if req.confirmed and req.action in ('history','all','facts'):
@@ -230,7 +244,7 @@ def manage(req:Change,x_luna_desktop:str=Header()):
 
 @app.get('/health')
 def health():
-    return dict(ok=True,engine='DeepSeek',persona_versions=['1.0','1.1'],persona='3.5',bilingual_history=True,semantic=memory.index is not None)
+    return dict(ok=True,engine='DeepSeek',desktop_version='3.8.0',persona_versions=list(versions),persona='3.5',bilingual_history=True,semantic=memory.index is not None)
 
 def safe(req):
     try:return dialogue(req)

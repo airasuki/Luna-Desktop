@@ -43,7 +43,7 @@ class MemoryDialog : public QDialog {
     QNetworkRequest req(QUrl("http://127.0.0.1:8000/memory"));
     req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
     req.setRawHeader("X-Luna-Desktop","1");
-    req.setTransferTimeout(30000);
+    req.setTransferTimeout(obj["action"].toString()=="review"?1200000:30000);
     obj["page"]=page;
     setEnabled(false);
     notice.setText("正在读取本机数据库…");
@@ -57,6 +57,31 @@ class MemoryDialog : public QDialog {
         return;
       }
       notice.setText("记录保存在本机，未加密。修改或删除记忆会重置短期上下文。");
+      if(data.contains("items")){
+        QDialog dlg(this);dlg.setWindowTitle("历史记忆预览 · 尚未写入");
+        auto *box=new QVBoxLayout(&dlg);
+        box->addWidget(new QLabel(QString("共 %1 条记录，分析 %2 条。选中一项可编辑，确认后才保存。").arg(data["total"].toInt()).arg(data["used"].toInt())));
+        auto *list=new QListWidget;list->setWordWrap(true);list->setSpacing(6);box->addWidget(list);
+        for(auto v:data["items"].toArray()){
+          auto o=v.toObject();
+          auto *line=new QListWidgetItem("【"+o["kind"].toString()+"】"+o["text"].toString()+"\n原话："+o["quote"].toString(),list);
+          line->setData(Qt::UserRole,o["text"].toString());
+          line->setData(Qt::UserRole+1,o["id"].toInt());
+        }
+        if(!list->count())list->addItem("没有找到合适的候选记忆。");
+        auto *saveOne=new QPushButton("编辑并保存选中项…");
+        saveOne->setEnabled(false);box->addWidget(saveOne);
+        connect(list,&QListWidget::currentRowChanged,&dlg,[=,this](int i){
+          saveOne->setEnabled(allow.isChecked() && i>=0 && list->item(i)->data(Qt::UserRole).isValid());
+        });
+        connect(saveOne,&QPushButton::clicked,&dlg,&QDialog::accept);
+        dlg.resize(680,500);
+        if(dlg.exec()==QDialog::Accepted && list->currentItem() && allow.isChecked()){
+          auto *it=list->currentItem();
+          noteEditor("pick",it->data(Qt::UserRole+1).toInt(),it->data(Qt::UserRole).toString());
+        }
+        return;
+      }
       if(data.contains("preview")){
         const auto prompt=QString("确认记住你的%1为“%2”？\n%3\n同类旧值将被替换。")
           .arg(obj["field"].toString(),obj["value"].toString(),data["preview"].toString());
@@ -165,9 +190,9 @@ public:
     settingsBox->addLayout(identityBar);
     auto *styleRow=new QHBoxLayout;
     auto *version=new QComboBox;
-    version->addItems({"V1.0","V1.1"});
-    version->setCurrentIndex(settings.value("prompt_version","1.1").toString()=="1.0"?0:1);
-    connect(version,&QComboBox::currentTextChanged,this,[this](QString v){settings.setValue("prompt_version",v.mid(1));});
+    version->addItems({"V1.0","V1.1","V1.2"});
+    version->setCurrentText("V"+settings.value("prompt_version_38","1.2").toString());
+    connect(version,&QComboBox::currentTextChanged,this,[this](QString v){settings.setValue("prompt_version_38",v.mid(1));});
     auto *temperature=new QDoubleSpinBox;
     temperature->setRange(0,2);temperature->setDecimals(1);temperature->setSingleStep(0.1);
     temperature->setValue(settings.value("chat_temperature",0.6).toDouble());
@@ -196,7 +221,17 @@ public:
     semantic.setObjectName("semanticNotes");
     semantic.setChecked(settings.value("semantic_notes",true).toBool());
     connect(&semantic,&QCheckBox::toggled,this,[this](bool on){settings.setValue("semantic_notes",on);});
-    auto *semRow=new QHBoxLayout;semRow->addWidget(&semantic);semRow->addStretch();semRow->addWidget(&availability);
+    auto *semRow=new QHBoxLayout;semRow->addWidget(&semantic);auto *deep=new QCheckBox("增强回忆（DeepSeek）");
+    deep->setChecked(settings.value("cloud_recall",false).toBool());
+    deep->setToolTip("需开启语义检索且回忆深度大于 0。每轮最多额外两次请求。");
+    semRow->addWidget(deep);
+    connect(deep,&QCheckBox::toggled,this,[this,deep](bool on){
+      if(on && QMessageBox::question(this,"开启增强回忆？","开启后，每轮可能将当前问题及最多 100 条候选记忆（含手动记忆）发送给 DeepSeek 筛选。会增加 API 用量和等待时间。继续吗？",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes){
+        QSignalBlocker guard(deep);deep->setChecked(false);return;
+      }
+      settings.setValue("cloud_recall",on);
+    });
+    semRow->addStretch();semRow->addWidget(&availability);
     settingsBox->addLayout(semRow);
     settingsBox->addWidget(new QLabel("回忆深度为 0 时不查询长期记忆。关闭语义检索后仍可按关键词查找。"));
     auto *options=new QHBoxLayout;settingsBox->addLayout(options);
@@ -242,7 +277,10 @@ public:
     n->addWidget(&notes);
     connect(&search,&QLineEdit::textChanged,this,[this](QString q){filterNotes(q);});
     auto *tools=new QHBoxLayout;n->addLayout(tools);
-    tools->addWidget(&createNote);tools->addWidget(&editNote);tools->addStretch();
+    tools->addWidget(&createNote);tools->addWidget(&editNote);button(tools,"重新整理历史记忆",[this]{
+      if(QMessageBox::question(this,"整理历史记忆","将最近最多 200 条用户消息发给 DeepSeek，分别整理偏好和事件，再合并核对。消耗 API 用量。只生成预览，不自动保存。继续吗？",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)
+        ask({{"action","review"},{"confirmed",true}});
+    });tools->addStretch();
     connect(&createNote,&QPushButton::clicked,this,[this]{noteEditor("note");});
     connect(&editNote,&QPushButton::clicked,this,[this]{
       if(auto *i=notes.currentItem())noteEditor("edit",i->data(Qt::UserRole).toInt(),i->data(Qt::UserRole+1).toString());

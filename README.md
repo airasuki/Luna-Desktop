@@ -2,7 +2,7 @@
 
 [![老用户 · 下载更新工具](https://img.shields.io/badge/老用户-下载更新工具-168447?style=for-the-badge)](https://github.com/airasuki/Luna-Desktop/releases/latest/download/Luna-Update.cmd)
 
-**[新用户 · 下载 Windows 完整版启动包](https://github.com/airasuki/Luna-Desktop/releases/download/v3.7.0/Luna-Windows.zip)**　·　[查看版本与校验值](https://github.com/airasuki/Luna-Desktop/releases/tag/v3.7.0)
+**[新用户 · 下载 Windows 完整版启动包](https://github.com/airasuki/Luna-Desktop/releases/download/v3.8.0/Luna-Windows.zip)**　·　[查看版本与校验值](https://github.com/airasuki/Luna-Desktop/releases/tag/v3.8.0)
 
 用中文和露娜聊天，听她说日语，看中文字幕。按住 Alt 拖动她，用 Alt 加滚轮调整大小，右键换装、管理记忆或查看你们的关系。
 
@@ -12,9 +12,16 @@
 
 工具只更新当前文件夹的程序和新版提示词。请保留隐藏备份目录 `.luna-updates`。回退只恢复上一次更新前的程序文件，不会倒回聊天、记忆或设置。若最新正式版没有配套的 Luna-Patch.zip，工具会停止，不会覆盖原文件。
 
+## 3.8 更新内容
+
+- **提示词 V1.2** 延续七种关系各自的分寸。减少“我准了”“这份夸奖我收下了”等套话，少报日期，尽量不在句末追加训话。保留露娜的任性、捉弄和主动关心。模型仍可能说出生硬或不准确的话。
+- **重新整理历史记忆** 在「露娜设置 → 记忆库」中点击。确认后把最近最多 200 条用户消息按篇幅分批发给 DeepSeek，分别提取长期偏好和近期事件，再核对日期、更正与重复内容。可对照引用原话，选中一条编辑并确认才保存。退出预览不会写入。升级本身不重跑旧聊天，原来的日常自动记忆和日记开关保持不变。
+- **增强回忆** 在「露娜设置 → 对话与记忆」中单独开启，默认关闭。需启用语义检索且回忆深度大于 0。先联想相关情境，再结合本地向量前 96 条和最多 4 条关键词结果，请 DeepSeek 筛选最多两条供回答参考。遇到服务错误时退回本地检索。人物和相似话题仍有可能混淆。
+- **用量与隐私** 增强回忆每轮最多额外两次请求，发送当前问题和最多 100 条候选记忆，可能包括手动记忆。历史整理通常每批三次请求。两项都会增加费用和等待时间，敏感词过滤不能覆盖所有隐私，请按需使用。
+
 ### 提示词和温度
 
-右键露娜 → 露娜设置 → 对话与记忆。七种关系都可以选原版 V1.0 或新版 V1.1（默认），下一条消息生效。切换提示词保留聊天历史。两份桌宠使用同一 Windows 账户时可能共用这些设置。
+右键露娜 → 露娜设置 → 对话与记忆。七种关系都可切换 V1.0、V1.1 和 V1.2。首次启动 3.8 默认 V1.2，下一条消息生效。切换提示词保留聊天历史。两份桌宠使用同一 Windows 账户时可能共用这些设置。
 
 对话温度默认 0.6，可手动设置为 0 到 2。自动调节默认关闭。开启后按本条消息的关键词判断，认真倾诉时降低 0.2，开玩笑时提高 0.1，其他情况保持原值。不会累加，也不影响日记和好感度评分。
 
@@ -41,7 +48,7 @@
 ### 两种下载方式
 
 - 自动安装：下载页面上方的 Luna-Windows.zip，解压后双击 Luna.cmd。
-- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v3.7.0。
+- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v3.8.0。
 
 
 | 手动下载文件 | 大小 |
@@ -51,7 +58,7 @@
 | [cuda1.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda1.zip) | 1089 MB |
 | [cuda2.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda2.zip) | 976 MB |
 | [cuda3.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda3.zip) | 115 MB |
-| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.7.0/pet.zip) | 85 MB |
+| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.8.0/pet.zip) | 85 MB |
 | [torch0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/torch0.zip) | 51 MB |
 | [voice0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/voice0.zip) | 1343 MB |
 
@@ -71,4 +78,4 @@
 
 ## 开发者
 
-`fast/desktop` 为 Qt 客户端，`fast/cloud_chat.py` 负责对话，`fast/personas` 保存七份人格提示，`fast/fast_voice.py` 和 `fast/voice_graph.py` 负责语音。运行服务仅监听本机 8000 和 9880 端口。构建客户端可参照 build-fast.ps1，需准备 Qt 6 MinGW 开发环境。发布包清单及 SHA-256 见 packages.json。
+`fast/desktop` 为 Qt 客户端，`fast/cloud_chat.py` 负责对话，`fast/personas` 保存 V1.0，fast/personas_v11 保存 V1.1，V1.2 在 V1.1 上追加 fast/cloud_chat.py 的 STYLE_12，`fast/fast_voice.py` 和 `fast/voice_graph.py` 负责语音。运行服务仅监听本机 8000 和 9880 端口。构建客户端可参照 build-fast.ps1，需准备 Qt 6 MinGW 开发环境。发布包清单及 SHA-256 见 packages.json。
