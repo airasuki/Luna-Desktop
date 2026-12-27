@@ -213,7 +213,12 @@ def dialogue(req):
             job=affection.collect(req.session,state,text,ja)
             if job:threading.Thread(target=background,args=(job,),daemon=True).start()
         return event
+class ReviewPick(BaseModel):
+    key:int=Field(ge=1,le=2**62)
+    value:str=Field(min_length=2,max_length=120)
+
 class Change(BaseModel):
+    picks:list[ReviewPick]=Field(default_factory=list,max_length=24)
     action:str
     field:str=Field(default='',max_length=32)
     value:str=Field(default='',max_length=120)

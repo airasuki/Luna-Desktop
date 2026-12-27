@@ -39,6 +39,81 @@ class MemoryDialog : public QDialog {
   QJsonArray rows;
   int page=0;
 
+  QJsonObject pendingReview;
+  void showReview(QJsonObject data) {
+    QDialog dlg(this);
+    dlg.setWindowTitle("历史记忆预览 · 尚未写入");
+    auto *box=new QVBoxLayout(&dlg);
+    auto items=data["items"].toArray();
+    auto *hint=new QLabel(QString("共 %1 条记录，分析 %2 条。勾选要保存的记忆，可先逐条编辑。")
+        .arg(data["total"].toInt()).arg(data["used"].toInt()));
+    if(items.isEmpty())hint->setText("没有找到合适的候选记忆。");
+    else if(!allow.isChecked())hint->setText("当前仅预览。请在对话与记忆中开启「允许手动写入」后再保存。");
+    box->addWidget(hint);
+    auto *list=new QListWidget;
+    list->setWordWrap(true);list->setSpacing(5);
+    list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    box->addWidget(list);
+    auto render=[](const QJsonObject &o){
+      return "【"+o["kind"].toString()+"】"+o["text"].toString()+"\n原话："+o["quote"].toString();
+    };
+    for(auto v:items){
+      auto o=v.toObject();
+      auto *line=new QListWidgetItem(render(o),list);
+      line->setFlags(line->flags()|Qt::ItemIsUserCheckable);
+      line->setCheckState(o["checked"].toBool()?Qt::Checked:Qt::Unchecked);
+    }
+    auto *bar=new QHBoxLayout;box->addLayout(bar);
+    auto *all=new QPushButton("全选"),*none=new QPushButton("取消全选");
+    auto *edit=new QPushButton("编辑当前项…"),*cancel=new QPushButton("取消");
+    auto *commit=new QPushButton;
+    for(auto *btn:{all,none,edit,cancel,commit})btn->setAutoDefault(false);
+    bar->addWidget(all);bar->addWidget(none);bar->addWidget(edit);
+    bar->addStretch();bar->addWidget(cancel);bar->addWidget(commit);
+    auto refresh=[&]{
+      int count=0;
+      for(int i=0;i<list->count();++i)if(list->item(i)->checkState()==Qt::Checked)++count;
+      commit->setText(QString("保存勾选项（%1）").arg(count));
+      commit->setEnabled(allow.isChecked() && count>0);
+      edit->setEnabled(allow.isChecked() && list->currentRow()>=0);
+      all->setEnabled(count<list->count());none->setEnabled(count>0);
+    };
+    connect(list,&QListWidget::itemChanged,&dlg,refresh);
+    connect(list,&QListWidget::currentRowChanged,&dlg,refresh);
+    auto check=[&](Qt::CheckState state){
+      {QSignalBlocker block(list);for(int i=0;i<list->count();++i)list->item(i)->setCheckState(state);}
+      refresh();
+    };
+    connect(all,&QPushButton::clicked,&dlg,[&]{check(Qt::Checked);});
+    connect(none,&QPushButton::clicked,&dlg,[&]{check(Qt::Unchecked);});
+    connect(edit,&QPushButton::clicked,&dlg,[&]{
+      int i=list->currentRow();if(i<0)return;
+      auto o=items.at(i).toObject();bool ok=false;
+      auto value=QInputDialog::getMultiLineText(&dlg,"编辑候选记忆","2 至 120 字。编辑后自动勾选，点击保存才会写入。",
+                  o["text"].toString(),&ok).simplified();
+      if(!ok)return;
+      if(value.toUcs4().size()<2 || value.toUcs4().size()>120){
+        QMessageBox::warning(&dlg,"暂未修改","记忆长度应为 2 至 120 字。");return;
+      }
+      o["text"]=value;items[i]=o;
+      list->item(i)->setText(render(o));list->item(i)->setCheckState(Qt::Checked);
+    });
+    connect(cancel,&QPushButton::clicked,&dlg,&QDialog::reject);
+    connect(commit,&QPushButton::clicked,&dlg,&QDialog::accept);
+    refresh();dlg.resize(700,520);
+    if(dlg.exec()!=QDialog::Accepted || !allow.isChecked())return;
+    QJsonArray picks;
+    for(int i=0;i<items.size();++i){
+      auto o=items.at(i).toObject();
+      bool checked=list->item(i)->checkState()==Qt::Checked;
+      o["checked"]=checked;items[i]=o;
+      if(checked)picks.append(QJsonObject{{"key",o["id"]},{"value",o["text"]}});
+    }
+    if(picks.isEmpty())return;
+    data["items"]=items;pendingReview=data;
+    ask({{"action","batch_pick"},{"picks",picks},{"confirmed",true}});
+  }
+
   void ask(QJsonObject obj) {
     QNetworkRequest req(QUrl("http://127.0.0.1:8000/memory"));
     req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
@@ -54,34 +129,14 @@ class MemoryDialog : public QDialog {
       const auto data=QJsonDocument::fromJson(r->readAll()).object();
       if(r->error()!=QNetworkReply::NoError || data.isEmpty()){
         notice.setText(data["detail"].toString("读取失败，请检查记忆服务后重新打开面板。"));
+        if(obj["action"].toString()=="batch_pick"){
+          QMessageBox::warning(this,"请检查保存结果",data["detail"].toString("未收到保存确认，可重新提交。重复内容会跳过。"));
+          showReview(pendingReview);
+        }
         return;
       }
       notice.setText("记录保存在本机，未加密。修改或删除记忆会重置短期上下文。");
-      if(data.contains("items")){
-        QDialog dlg(this);dlg.setWindowTitle("历史记忆预览 · 尚未写入");
-        auto *box=new QVBoxLayout(&dlg);
-        box->addWidget(new QLabel(QString("共 %1 条记录，分析 %2 条。选中一项可编辑，确认后才保存。").arg(data["total"].toInt()).arg(data["used"].toInt())));
-        auto *list=new QListWidget;list->setWordWrap(true);list->setSpacing(6);box->addWidget(list);
-        for(auto v:data["items"].toArray()){
-          auto o=v.toObject();
-          auto *line=new QListWidgetItem("【"+o["kind"].toString()+"】"+o["text"].toString()+"\n原话："+o["quote"].toString(),list);
-          line->setData(Qt::UserRole,o["text"].toString());
-          line->setData(Qt::UserRole+1,o["id"].toInt());
-        }
-        if(!list->count())list->addItem("没有找到合适的候选记忆。");
-        auto *saveOne=new QPushButton("编辑并保存选中项…");
-        saveOne->setEnabled(false);box->addWidget(saveOne);
-        connect(list,&QListWidget::currentRowChanged,&dlg,[=,this](int i){
-          saveOne->setEnabled(allow.isChecked() && i>=0 && list->item(i)->data(Qt::UserRole).isValid());
-        });
-        connect(saveOne,&QPushButton::clicked,&dlg,&QDialog::accept);
-        dlg.resize(680,500);
-        if(dlg.exec()==QDialog::Accepted && list->currentItem() && allow.isChecked()){
-          auto *it=list->currentItem();
-          noteEditor("pick",it->data(Qt::UserRole+1).toInt(),it->data(Qt::UserRole).toString());
-        }
-        return;
-      }
+      if(data.contains("items")){showReview(data);return;}
       if(data.contains("preview")){
         const auto prompt=QString("确认记住你的%1为“%2”？\n%3\n同类旧值将被替换。")
           .arg(obj["field"].toString(),obj["value"].toString(),data["preview"].toString());
@@ -126,6 +181,10 @@ class MemoryDialog : public QDialog {
       }
       prev.setEnabled(page>0);next.setEnabled(data["more"].toBool());
       auto action=obj["action"].toString();
+      if(action=="batch_pick"){
+        pendingReview={};search.clear();
+        notice.setText(QString("已保存 %1 条记忆，跳过 %2 条重复内容。").arg(data["saved"].toInt()).arg(data["skipped"].toInt()));
+      }
       if(action=="new")notice.setText("已开始新对话，长期记忆仍然保留。");
       if(action=="pick"||action=="note"||action=="edit")notice.setText("已保存到记忆库。悬停可核对记忆内容。");
       if(action=="drop")notice.setText("已删除这条记忆，聊天记录仍保留。");

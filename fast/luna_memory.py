@@ -221,11 +221,26 @@ class Memory:
                             self.reindex(db)
                         except ValueError:pass
 
-    def manage(self,action,field='',value='',key=0,page=0,confirmed=False,translate=None):
+    def manage(self,action,field='',value='',key=0,page=0,confirmed=False,translate=None,picks=None):
         with closing(self.connect()) as db,db:
             if action=='preview':return {'preview':fact(field,value)}
             if action!='list' and not confirmed:raise ValueError('请先确认')
-            if action in ('note','pick','edit'):
+            saved=skipped=0
+            if action=='batch_pick':
+                if not picks or len(picks)>24:raise ValueError('请选择 1 至 24 条记忆')
+                db.execute('BEGIN IMMEDIATE')
+                for item in picks:
+                    source=item['key']
+                    body=note_text(item['value'])
+                    if not db.execute('SELECT 1 FROM turns WHERE id=?',(source,)).fetchone():
+                        raise ValueError('原聊天记录已删除，本批未写入。请取消勾选对应记忆后重试。')
+                    if db.execute('SELECT 1 FROM notes WHERE body=?',(body,)).fetchone():
+                        skipped+=1
+                        continue
+                    put_note(db,body,body,'聊天摘录',source)
+                    saved+=1
+                if saved:self.reindex(db)
+            elif action in ('note','pick','edit'):
                 body=note_text(value)
                 if action=='pick' and not db.execute('SELECT 1 FROM turns WHERE id=?',(key,)).fetchone():
                     raise ValueError('原记录已删除')
@@ -261,7 +276,7 @@ class Memory:
             if action=='new':self.session=None
             rows=db.execute('SELECT id,created,original,ja,reply,subtitle FROM turns ORDER BY id DESC LIMIT 31 OFFSET ?',
                             (page*30,)).fetchall()
-            return dict(semantic_ready=self.index is not None,history=[[*r,suggest(r[2])] for r in rows[:30]],more=len(rows)>30,
+            return dict(saved=saved,skipped=skipped,semantic_ready=self.index is not None,history=[[*r,suggest(r[2])] for r in rows[:30]],more=len(rows)>30,
                 fields={k:list(v[2]) for k,v in FIELDS.items()},
                 automatic=[a[0] for a in db.execute('SELECT field FROM automatic_fields')],
                 notes=db.execute('SELECT id,body,origin,updated,ja,turn_id FROM notes ORDER BY updated DESC,id DESC').fetchall(),
