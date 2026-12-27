@@ -4,6 +4,7 @@ from collections import deque
 from pathlib import Path
 from contextlib import closing
 import recall_index as idx
+import episodes
 
 # field, trigger words, Japanese predicate, allowed values
 FIELDS={
@@ -161,6 +162,8 @@ class Memory:
             END;
             """)
 
+            episodes.schema(db)
+
     def connect(self):
         return sqlite3.connect(self.path,timeout=.01)
 
@@ -184,6 +187,7 @@ class Memory:
                         except Exception:
                             import logging
                             logging.exception('Semantic query failed')
+                    rows=episodes.recall(db,text,rows)
             block=idx.fit(rows,count,depth=depth)
         except sqlite3.OperationalError:pass
         return list(self.recent),block if time.monotonic()-start<.100 else ''
@@ -251,6 +255,8 @@ class Memory:
                     db.execute('DELETE FROM sources')
                     db.execute('DELETE FROM notes')
             elif action not in ('new','list'):raise ValueError('未知操作')
+            if action in ('drop','edit','facts','history','all','forget','delete'):
+                db.execute('INSERT OR IGNORE INTO memory_upgrade VALUES(37)')
             if action!='list':self.recent.clear()
             if action=='new':self.session=None
             rows=db.execute('SELECT id,created,original,ja,reply,subtitle FROM turns ORDER BY id DESC LIMIT 31 OFFSET ?',

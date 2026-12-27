@@ -24,8 +24,8 @@ class Budget(NamedTuple):
 BUDGETS = (
     Budget(0, 0, 0, 0),
     Budget(1, 4, 1, 48),
-    Budget(4, 8, 2, 96),
-    Budget(8, 16, 4, 160),
+    Budget(4, 8, 2, 240),
+    Budget(8, 16, 4, 360),
 )
 DEFAULT_DEPTH = 2
 

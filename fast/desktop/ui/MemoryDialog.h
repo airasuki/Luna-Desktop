@@ -5,6 +5,7 @@
 #include <QListWidget>
 #include <QVBoxLayout>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QCheckBox>
@@ -162,6 +163,22 @@ public:
     connect(apiBtn,&QPushButton::clicked,this,[this]{LunaKey::edit(this);});
     connect(relationBtn,&QPushButton::clicked,this,[this]{RelationshipDialog dialog(this);dialog.exec();});
     settingsBox->addLayout(identityBar);
+    auto *styleRow=new QHBoxLayout;
+    auto *version=new QComboBox;
+    version->addItems({"V1.0","V1.1"});
+    version->setCurrentIndex(settings.value("prompt_version","1.1").toString()=="1.0"?0:1);
+    connect(version,&QComboBox::currentTextChanged,this,[this](QString v){settings.setValue("prompt_version",v.mid(1));});
+    auto *temperature=new QDoubleSpinBox;
+    temperature->setRange(0,2);temperature->setDecimals(1);temperature->setSingleStep(0.1);
+    temperature->setValue(settings.value("chat_temperature",0.6).toDouble());
+    connect(temperature,&QDoubleSpinBox::valueChanged,this,[this](double v){settings.setValue("chat_temperature",v);});
+    auto *adaptive=new QCheckBox("自动调节");
+    adaptive->setChecked(settings.value("auto_temperature",false).toBool());
+    adaptive->setToolTip("按关键词判断，认真倾诉降低 0.2，玩笑提高 0.1，其他情况保持设定值。");
+    connect(adaptive,&QCheckBox::toggled,this,[this](bool v){settings.setValue("auto_temperature",v);});
+    styleRow->addWidget(new QLabel("提示词"));styleRow->addWidget(version);
+    styleRow->addSpacing(20);styleRow->addWidget(new QLabel("对话温度"));styleRow->addWidget(temperature);
+    styleRow->addWidget(adaptive);styleRow->addStretch();settingsBox->addLayout(styleRow);
     auto *recent=new QSpinBox;
     recent->setObjectName("recentTurns");
     recent->setRange(1,20);recent->setSuffix(" 轮");

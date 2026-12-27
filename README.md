@@ -1,8 +1,22 @@
 # 露娜桌宠 · Luna Desktop
 
-**[下载 Windows 完整版启动包](https://github.com/airasuki/Luna-Desktop/releases/download/v3.6.0/Luna-Windows.zip)**　·　[查看版本与校验值](https://github.com/airasuki/Luna-Desktop/releases/tag/v3.6.0)
+[![老用户 · 下载更新工具](https://img.shields.io/badge/老用户-下载更新工具-168447?style=for-the-badge)](https://github.com/airasuki/Luna-Desktop/releases/latest/download/Luna-Update.cmd)
+
+**[新用户 · 下载 Windows 完整版启动包](https://github.com/airasuki/Luna-Desktop/releases/download/v3.7.0/Luna-Windows.zip)**　·　[查看版本与校验值](https://github.com/airasuki/Luna-Desktop/releases/tag/v3.7.0)
 
 用中文和露娜聊天，听她说日语，看中文字幕。按住 Alt 拖动她，用 Alt 加滚轮调整大小，右键换装、管理记忆或查看你们的关系。
+
+## 已安装用户如何更新和回退
+
+退出露娜，把下载的 **Luna-Update.cmd** 放到 **Luna.cmd** 旁边。双击更新工具，按回车更新，或输入 **2** 回退到上一次更新前的版本。
+
+工具只更新当前文件夹的程序和新版提示词。请保留隐藏备份目录 `.luna-updates`。回退只恢复上一次更新前的程序文件，不会倒回聊天、记忆或设置。若最新正式版没有配套的 Luna-Patch.zip，工具会停止，不会覆盖原文件。
+
+### 提示词和温度
+
+右键露娜 → 露娜设置 → 对话与记忆。七种关系都可以选原版 V1.0 或新版 V1.1（默认），下一条消息生效。切换提示词保留聊天历史。两份桌宠使用同一 Windows 账户时可能共用这些设置。
+
+对话温度默认 0.6，可手动设置为 0 到 2。自动调节默认关闭。开启后按本条消息的关键词判断，认真倾诉时降低 0.2，开玩笑时提高 0.1，其他情况保持原值。不会累加，也不影响日记和好感度评分。
 
 ## 第一次见面
 
@@ -27,7 +41,7 @@
 ### 两种下载方式
 
 - 自动安装：下载页面上方的 Luna-Windows.zip，解压后双击 Luna.cmd。
-- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v3.6.0。
+- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v3.7.0。
 
 
 | 手动下载文件 | 大小 |
@@ -37,11 +51,11 @@
 | [cuda1.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda1.zip) | 1089 MB |
 | [cuda2.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda2.zip) | 976 MB |
 | [cuda3.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda3.zip) | 115 MB |
-| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.6.0/pet.zip) | 85 MB |
+| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.7.0/pet.zip) | 85 MB |
 | [torch0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/torch0.zip) | 51 MB |
 | [voice0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/voice0.zip) | 1343 MB |
 
-已有用户先退出露娜，用新版启动包覆盖原目录再运行 Luna.cmd。安装器会补充新版程序。个人记忆和日记保存在 private，升级前可以自行备份该文件夹。
+已有用户请使用上方更新工具。个人记忆和日记保存在 private，升级前可以自行备份该文件夹。
 
 ## 数据和费用
 
