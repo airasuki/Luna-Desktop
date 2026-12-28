@@ -74,3 +74,55 @@ except c.HTTPException:pass
 print('PASS 60 mocked event combinations, chat, memory isolation, recall, silence, header')
 
 
+
+c.complete=fake
+def prompt_for(question,env):
+    c.dialogue(c.Input(user=question,environment=env))
+    return calls[-1]
+env='近期主要活动（推测） 编程，约 42 分钟'
+mixed=env+'\n上次采样程序 msedge.exe'
+for q in ['我今天真的好累，能陪我一会儿吗？','我好想你呀','露娜，想我了没有？','程序又报错了，有点难受','我其实在查车票，没在写代码。']:
+    assert prompt_for(q,env)==prompt_for(q,mixed)
+current=prompt_for('我现在用的什么软件？',mixed)[-1]['content']
+assert 'Edge' in current and '42 分钟' not in current
+assert '42 分钟' in prompt_for('我刚才主要在干嘛？',mixed)[-1]['content']
+assert '没有任何现场感知数据' in prompt_for('你能看到我的桌面吗？','')[0]['content']
+print('PASS environment routing and ordinary chat consistency')
+
+# Same application sample, different conversational intent.
+switched='近期主要活动（推测） 浏览器，约 2 分钟\n上次采样程序 msedge.exe\n上一项活动分类 编程\n上次采样窗口标题 DO_NOT_FORWARD\n播放中 网易云音乐'
+def continuation(last,question,background=switched):
+    history=[(last,'',json.dumps(dict(chinese='嗯。',japanese='うん',emotion='smile')))] if last else []
+    turns=c.messages('熟悉',history,'',question)
+    c.chat_surroundings(turns,background,question)
+    return turns[-1]['content']
+topic='登录接口一直超时'
+answer=continuation(topic,'终于好了！')
+assert '编程' in answer and all(k not in answer for k in ['msedge','DO_NOT_FORWARD','网易云','浏览器'])
+for last,q in [(topic,'我想你了'),(topic,'先不聊这个了，晚上吃什么？'),(topic,'累死我了，陪陪我'),(topic,'我没在写代码'),('我在等快递','总算到了'),('最后一道题了','终于做完了'),('我在练琴','这段总算弹下来了')]:
+    assert continuation(last,q)==q,(last,q)
+assert '上一项活动分类' not in continuation(topic,'我现在用什么软件？')
+assert '编程' not in continuation(topic,'终于好了！','近期主要活动（推测） 浏览器，约 21 分钟')
+assert '网易云' in continuation('','这首歌副歌好好听')
+assert '视频' in continuation('','这集剧情真好','B站客户端有播放信号')
+assert '背景' not in continuation('','这集剧情真好','仅识别到B站窗口，未确认视频播放')
+assert continuation(topic,'终于好了！','')=='终于好了！'
+print('PASS multi-turn relevance, task switch, privacy, corrections, media, disabled state')
+past=continuation(topic,'我刚才在忙什么？')
+assert '编程' in past and '浏览器' not in past
+
+# A suggestion in Luna's last reply must not become an agreement.
+history=[(topic,'','来一局？')]
+def branch(text):
+    turns=c.messages('熟悉',history,'',text)
+    c.chat_surroundings(turns,switched,text)
+    return turns
+invented=dict(japanese='約束通り',chinese='那就按说好的，陪我下一局。')
+valid=dict(japanese='よかった。',chinese='总算通了。')
+for q,count in [('终于好了！',2),('终于好了！来一局吧',1),('终于好了！不想来一局',2)]:
+    with patch.object(c,'complete',side_effect=[invented,valid]) as model:
+        got=c.bilingual(branch(q))
+        assert model.call_count==count and got['chinese']==(valid if count==2 else invented)['chinese']
+with patch.object(c,'complete',side_effect=[invented,ValueError('offline')]) as model:
+    assert c.bilingual(branch('终于好了！'))['chinese']==invented['chinese'] and model.call_count==2
+print('PASS conditional retry limit and explicit invitation')

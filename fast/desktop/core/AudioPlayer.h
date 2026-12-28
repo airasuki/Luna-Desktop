@@ -22,7 +22,8 @@ public:
   void play(const QUrl& url);
   void stop();
   bool isPlaying() const;
-  void setVolume(int percent);   // 0..100
+  QWidget *volumeControl();
+  void setVolume(int percent);   // 0..300
 
 signals:
   void finished();               // End of media reached
@@ -34,6 +35,8 @@ private:
 
   QNetworkAccessManager downloads_;
   QBuffer wav_;
+  int level_=80, applied_=100;
+  void playWav(const QByteArray &bytes);
   quint64 generation_=0;
   void hookSignals();
 };

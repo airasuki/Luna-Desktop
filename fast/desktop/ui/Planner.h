@@ -44,7 +44,32 @@ public:
     QString lastNotice;
     QLabel *status=new QLabel;
     bool preparing=false;
-    QLineEdit *topic=new QLineEdit;
+    QComboBox *subjects=new QComboBox;
+    QLineEdit *topic=nullptr;
+    std::function<void()> openLife;
+    QString activeTopic;
+    void refreshTopics(){
+        QSignalBlocker block(subjects);
+        QSignalBlocker typing(topic);
+        auto value=topic->text();
+        auto names=settings.value("recentTopics").toStringList();
+        for(const auto &e:items)if(e.event&&!e.done&&e.when.date()==QDate::currentDate())names<<e.title;
+        names<<QStringList{"学习","数学分析","C++","英语","复习","阅读","编程","作业","工作"};
+        names.removeDuplicates();subjects->clear();subjects->addItems(names);
+        subjects->setCurrentIndex(-1);topic->setText(value);
+    }
+    void commitTopic(){
+        QString next=topic->text().trimmed();
+        if(next==activeTopic)return;
+        if(segmentStart&&deadline>now()){
+            auto stamp=now();account(stamp);segmentStart=stamp;
+        }
+        activeTopic=next;
+        auto names=settings.value("recentTopics").toStringList();
+        names.removeAll(next);if(!next.isEmpty())names.prepend(next);
+        settings.setValue("recentTopics",names.mid(0,10));
+        save();
+    }
 
     explicit LunaPlanner(Companions *owner):QDialog(owner->host),pet(owner){
         setWindowTitle("露娜 · 番茄钟与日程");
@@ -79,7 +104,7 @@ public:
         auto hint=new QLabel("露娜运行时提醒，重启后补发到期事项。开启情境对话会把相关标题、时间、进度、上次提醒及已允许的感知和记忆发给 DeepSeek，消耗 API 额度。");
         hint->setWordWrap(true);
         layout->addWidget(hint);
-        restore();
+        restore();activeTopic=topic->text();refreshTopics();
         connect(enabled,&QCheckBox::toggled,this,[this]{changed();});
         connect(natural,&QCheckBox::toggled,this,[this]{changed();});
         connect(focusTalk,&QCheckBox::toggled,this,[this]{
@@ -97,7 +122,7 @@ public:
     }
 
     void openPanel(){
-        showNormal();
+        refreshTopics();showNormal();
         raise();
         activateWindow();
         drawTime();
@@ -193,7 +218,11 @@ public:
             label->setAlignment(Qt::AlignCenter);
             layout->addWidget(label);
         }
-        topic->setPlaceholderText("本轮专注主题（可选）");topic->setMaxLength(80);layout->addWidget(topic);
+        subjects->setEditable(true);subjects->setInsertPolicy(QComboBox::NoInsert);
+        topic=subjects->lineEdit();topic->setPlaceholderText("选择主题或直接输入，计时中也能修改");
+        topic->setMaxLength(80);layout->addWidget(subjects);
+        connect(subjects,&QComboBox::activated,this,[this]{commitTopic();});
+        connect(topic,&QLineEdit::editingFinished,this,[this]{commitTopic();});
         statsDate->setCalendarPopup(true);
         statsDate->setDisplayFormat("yyyy-MM-dd");
         auto history=new QHBoxLayout;
@@ -202,6 +231,9 @@ public:
         history->addWidget(statsDate);
         auto today=new QPushButton("今天");
         history->addWidget(today);
+        auto daily=new QPushButton("每日活动");
+        history->addWidget(daily);
+        connect(daily,&QPushButton::clicked,this,[this]{if(openLife)openLife();});
         history->addStretch();
         layout->addLayout(history);
         connect(today,&QPushButton::clicked,this,[this]{statsDate->setDate(QDate::currentDate());});
@@ -231,7 +263,7 @@ public:
         info->setAlignment(Qt::AlignCenter);
         layout->addWidget(info);
         connect(start,&QPushButton::clicked,this,[this]{
-            auto n=now();
+            commitTopic();auto n=now();
             if(deadline){
                 if(deadline<=n)return;
                 account(n);
@@ -263,7 +295,7 @@ public:
         phaseLabel->setText(deadline&&!left?"时间到 · 等待露娜提醒":remaining?mode+"已暂停":mode);
         start->setText(deadline?"暂停":remaining?"继续":"开始"+mode);
         start->setEnabled(!deadline||left>0);
-        topic->setEnabled(!deadline&&!remaining);
+
         work->setEnabled(!deadline&&!remaining);
         pauseMinutes->setEnabled(!deadline&&!remaining);
         auto date=statsDate->date();
@@ -422,7 +454,7 @@ public:
         if(dialog.exec()!=QDialog::Accepted)return;
         if(index<0)items.append(e);
         else items[index]=e;
-        day->setDate(e.when.date());
+        refreshTopics();day->setDate(e.when.date());
         filter->setCurrentIndex(e.when.date()==QDate::currentDate()?0:4);
         changed();
     }
@@ -433,6 +465,8 @@ public:
             auto date=QDateTime::fromSecsSinceEpoch(segmentStart).date();
             auto end=qMin(until,date.addDays(1).startOfDay().toSecsSinceEpoch());
             if(end<=segmentStart)break;
+            pet->ledger({{"action","segment"},{"kind","专注"},{"title",activeTopic.isEmpty()?QString("专注"):activeTopic},
+                         {"start",segmentStart},{"seconds",end-segmentStart},{"finished",end==deadline}});
             stats[date].second+=end-segmentStart;
             segmentStart=end;
         }

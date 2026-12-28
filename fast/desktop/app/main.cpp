@@ -43,6 +43,41 @@ static void loadQss(QApplication& app) {
 #include "../ui/Test39.h"
 int main(int argc, char *argv[]) {
   QApplication app(argc, argv);
+  if(app.arguments().contains("--check-volume")){
+    QTemporaryDir tmp;
+    if(!tmp.isValid())return 80;
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,tmp.path());
+    app.setOrganizationName("VolumeTest");app.setApplicationName("Test");
+    AudioPlayer sound;
+    QScopedPointer<QWidget> row(sound.volumeControl());
+    auto *slider=row->findChild<QSlider*>();
+    auto buttons=row->findChildren<QPushButton*>();
+    auto volume=[](AudioPlayer &s){return qRound(100*s.findChild<QAudioOutput*>()->volume());};
+    if(!slider||buttons.size()!=2||volume(sound)!=80)return 81;
+    slider->setValue(31);
+    if(volume(sound)!=31)return 82;
+    buttons.first()->click();
+    if(volume(sound)!=0)return 83;
+    buttons.first()->click();
+    AudioPlayer reopened;
+    if(volume(sound)!=31||volume(reopened)!=31)return 84;
+    slider->setValue(100);
+    if(volume(sound)!=100)return 85;
+    slider->setValue(200);
+    buttons.first()->click();buttons.first()->click();
+    AudioPlayer boosted;
+    QScopedPointer<QWidget> boostedRow(boosted.volumeControl());
+    if(boostedRow->findChild<QSlider*>()->value()!=200)return 87;
+    QByteArray sample=QByteArray::fromHex("524946462c00000057415645666d74201000000001000100007d000000fa0000020010006461746108000000e80318fcff7f0080");
+    if(lunaGain(sample,100)!=sample||lunaGain(sample.left(46),300)!=sample.left(46))return 88;
+    auto out=lunaGain(sample,300);
+    if(out.mid(48).toHex()!="007d0083")return 89;
+    sample.replace(48,4,QByteArray(4,0));
+    if(lunaGain(sample,200).mid(44,4).toHex()!="d00730f8")return 90;
+    buttons.last()->click();
+    return volume(sound)==80?0:86;
+  }
   if(app.arguments().contains("--check-planner")){
     QTemporaryDir tmp;
     if(!tmp.isValid())return 70;
@@ -57,6 +92,10 @@ int main(int argc, char *argv[]) {
     p.openPanel();p.natural->setChecked(false);
     p.start->click();p.dispatch();
     if(shown!=1||!p.deadline)return 71;
+    if(!p.subjects->isEditable()||!p.topic->isEnabled()||p.topic->isReadOnly())return 91;
+    const auto originalEnd=p.deadline;
+    p.topic->setText("数学分析");p.topic->editingFinished();
+    if(p.activeTopic!="数学分析"||p.deadline!=originalEnd||!p.settings.value("recentTopics").toStringList().contains("数学分析"))return 92;
     p.start->click();if(!p.remaining||p.deadline)return 72;
     p.start->click();
     auto n=p.now();
@@ -92,7 +131,13 @@ int main(int argc, char *argv[]) {
     bool ok=WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),bytes.constData(),DWORD(bytes.size()),&written,nullptr);
     return ok&&written==DWORD(bytes.size())?0:1;
   }
-  if(app.arguments().contains("--check-plugins"))return test39();
+  if(app.arguments().contains("--check-plugins")){
+    Luna39::Activity a;
+    a.see("code",100,60);a.see("code",160,60);
+    a.see("browser",200,60);a.see("browser",260,60);
+    if(a.recent(1099)!="code"||!a.recent(1100).isEmpty())return 93;
+    return test39();
+  }
   QApplication::setApplicationName("luna-sama");
   QApplication::setOrganizationName("nana14");
   if(app.arguments().contains("--check-key")){

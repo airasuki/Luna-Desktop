@@ -85,9 +85,17 @@ inline bool allowed(qint64 now,qint64 last,qint64 same,int cooldown,int daily,in
 }
 struct Activity {
  QString active,candidate; qint64 since=0,start=0;
+ QString previous; qint64 ended=0;
+ QString recent(qint64 now){
+  if(now<ended||now-ended>=900)previous.clear();
+  return previous;
+ }
  bool see(QString cat,qint64 now,int delay){
+  recent(now);
   if(cat!=candidate){candidate=cat;start=now;}
   if(now-start<delay||cat==active)return false;
+  previous=(!cat.isEmpty()&&start-since>=60)?active:QString();
+  ended=start;
   active=cat;since=start;return !active.isEmpty();
  }
 };
@@ -130,6 +138,27 @@ public:
  Luna39::Playback playback,incoming;
  Luna39::Activity activity;
  qint64 lastScan=0,lastMedia=0,lastCheck=0,lastStep=0,lastUser=0,lastPad=0,awayStart=0,returned=0,absence=0,eventAt=0,boot=0;
+ qint64 observedAt=0;
+ QString observedExe,observedGroup;
+ void ledger(const QJsonObject &data){
+  if(qApp->arguments().contains("--check-planner"))return;
+  QNetworkRequest req(QUrl("http://127.0.0.1:8000/life"));
+  req.setRawHeader("X-Luna-Desktop","1");
+  req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
+  req.setTransferTimeout(5000);
+  auto *r=net.post(req,QJsonDocument(data).toJson(QJsonDocument::Compact));
+  connect(r,&QNetworkReply::finished,r,&QObject::deleteLater);
+ }
+ void recordWindow(qint64 n,QString exe,QString cat){
+  LASTINPUTINFO li={sizeof(li)};
+  if(!on("apps")||!on("activityHistory")||locked||awayStart||cat.isEmpty()||!GetLastInputInfo(&li)
+      || (GetTickCount()-li.dwTime)/1000>=DWORD(num("awayMin",5)*60)){
+    observedAt=0;return;
+  }
+  if(observedAt&&observedExe==exe&&observedGroup==cat&&n-observedAt>0&&n-observedAt<=num("interval",5)+4)
+    ledger({{"action","segment"},{"kind","应用"},{"title",cat},{"exe",exe},{"start",observedAt},{"seconds",n-observedAt}});
+  observedAt=n;observedExe=exe;observedGroup=cat;
+ }
  bool plannerBusy=false;
  bool quiet=false,hidden=false,waiting=false,locked=false,registered=false,unanswered=false,first=false;
  enum GameMode { OpeningOnly, Silent, Normal };
@@ -199,7 +228,7 @@ public:
   first=false;if(on("clock")&&on("elapsed",true))s.setValue("lastChat",lastUser);
  }
  void reload(){
-  tick.stop();stopLookup();sampledExe.clear();cancel();reason.clear();lastScan=0;lastCheck=now();
+  activity.previous.clear();observedAt=0;tick.stop();stopLookup();sampledExe.clear();cancel();reason.clear();lastScan=0;lastCheck=now();
   bool enabled=on("apps")&&on("autoClassify");
   if(enabled&&!wasAutoEnabled)importKnownWindows();
   wasAutoEnabled=enabled;
@@ -208,7 +237,7 @@ public:
   if(!on("media"))stopMedia();
   if(!on("talk")){greeting.clear();notice.clear();unanswered=false;}
   if(!on("away"))awayStart=absence=returned=lastPad=lastStep=0;
-  bool listen=on("away")||on("talk")||on("dnd");
+  bool listen=(on("apps")&&on("activityHistory"))||on("away")||on("talk")||on("dnd");
   if(listen&&!registered){
    hostId=host->winId();registered=WTSRegisterSessionNotification(HWND(hostId),NOTIFY_FOR_THIS_SESSION);
    if(registered)qApp->installNativeEventFilter(this);
@@ -223,7 +252,7 @@ public:
  bool nativeEventFilter(const QByteArray&,void* msg,qintptr*)override{
   auto m=static_cast<MSG*>(msg);
   if(m->message==WM_WTSSESSION_CHANGE){
-   if(m->wParam==WTS_SESSION_LOCK){locked=true;cancel();stopMedia();if(on("away")&&on("locks",true)&&!awayStart)awayStart=now();}
+   if(m->wParam==WTS_SESSION_LOCK){locked=true;activity={};observedAt=0;cancel();stopMedia();if(on("away")&&on("locks",true)&&!awayStart)awayStart=now();}
    if(m->wParam==WTS_SESSION_UNLOCK){locked=false;if(on("away"))back(now());}
   }
   return false;
@@ -524,11 +553,12 @@ public:
     if(pending)cancel();
     reason.clear();
     first=false;
-    activity.see({},n,num("delay",60));
+    observedAt=0;activity.see({},n,num("delay",60));
     classify(exe,n);
     return;
    }
    if(current=="浏览器"&&on("title")&&biliPage(title))current="B站网页";
+   recordWindow(n,exe,current);
    if(reason=="活动变化"&&current!=activity.active)reason.clear();
    if(current=="游戏"&&gameMode()==Normal)seenGames.insert(pid);
    if(current=="游戏"&&gameMode()!=Normal){
@@ -544,6 +574,7 @@ public:
  void step(){
   using namespace Luna39;
   qint64 n=now();
+  activity.recent(n);
   HWND w=(on("apps")||on("title")||on("dnd"))?GetForegroundWindow():nullptr;
   if(on("dnd")){
    int hour=QTime::currentTime().hour();
@@ -630,9 +661,11 @@ public:
    default:return {};
   }
  }
- QString context(){
+ QString context(bool chat=false){
   QStringList lines;
   if(on("apps")&&!knownGroup(sampledExe).isEmpty()&&!activity.active.isEmpty())lines<<"近期主要活动（推测） "+activity.active+QString("，约 %1 分钟").arg((now()-activity.since)/60);
+  if(on("apps")&&!knownGroup(sampledExe).isEmpty()&&!sampledExe.isEmpty())lines<<"上次采样程序 "+sampledExe.left(100);
+  if(chat&&on("apps")&&!knownGroup(sampledExe).isEmpty()&&!activity.recent(now()).isEmpty())lines<<"上一项活动分类 "+activity.previous;
   if(on("title")&&!title.isEmpty())lines<<"上次采样窗口标题 "+title;
   if(on("media")&&!playing.isEmpty())lines<<"播放中 "+playing;
   const auto video=videoSummary();
@@ -705,7 +738,7 @@ public:
 
 inline void Companions::panel(){
  QDialog d(QApplication::activeModalWidget()?QApplication::activeModalWidget():host);
- d.setWindowTitle("露娜 · 插件管理   4.0");d.resize(695,525);
+ d.setWindowTitle("露娜 · 插件管理   4.1");d.resize(695,525);
  d.setStyleSheet("QDialog{background:#f4f6fb;color:#202842} QListWidget,QPlainTextEdit,QLineEdit,QSpinBox,QComboBox{background:white;color:#233453;border:1px solid #dae1ec;border-radius:5px;padding:5px} QListWidget::item{padding:10px 6px} QListWidget::item:selected{background:#e3eaff;color:#2449a4} QLabel,QCheckBox{color:#243553} QPushButton{padding:6px 12px;border-radius:6px;background:#e2e9f9;color:#204180} QPushButton:hover{background:#ccdaf9} QScrollArea{border:0;background:transparent}");
  auto all=new QVBoxLayout(&d);all->setContentsMargins(20,18,20,16);
  auto top=new QLabel("陪伴插件     /     更改即时生效 · 关闭后停止对应任务");all->addWidget(top);
@@ -751,6 +784,7 @@ inline void Companions::panel(){
    connect(w,&QLineEdit::editingFinished,&d,[=]{if(w->text()!=str(k))change(k,w->text());});
   };
   if(i==0){
+   check("activityHistory","在本机记录应用历史（程序名、分类和时长，不含标题）");
    check("autoClassify","用 DeepSeek 自动分类陌生应用");
    auto scanApps=new QPushButton("扫描已安装应用并批量分类");
    form->addRow(scanApps);

@@ -20,6 +20,7 @@ Snap to corner on first run; Draggable by left-button drag on anywhere of the co
 #include "MainWindow.h"
 #include "Companions.h"
 #include "Planner.h"
+#include "LifePage.h"
 #include "MemoryDialog.h"
 #include "ApiDialog.h"
 #include "RelationshipDialog.h"
@@ -192,12 +193,18 @@ void MainWindow::connectSignals() {
   };
   plugins->reload();
   planner=new LunaPlanner(plugins);
+  planner->openLife=[this]{
+    QDialog dialog(planner);
+    dialog.setWindowTitle("露娜 · 每日活动");dialog.resize(790,560);
+    (new QVBoxLayout(&dialog))->addWidget(new LifePage(planner));
+    dialog.exec();
+  };
   if(qApp->arguments().contains("--classify-installed"))plugins->startBatch();
   connect(io_, &IOOverlay::submitted, this, [this](const QString& text){
     // IOOverlay already switched to "…" (output mode, disabled)
     cancelIdleFadeAndRestore();
     replying_=true;
-    backend_->environment=plugins->context();
+    backend_->environment=plugins->context(true);
     backend_->previousGreeting=plugins->greeting;
     plugins->user();
     backend_->submit(text);
@@ -405,6 +412,7 @@ void MainWindow::showContextMenu(const QPoint& globalPos) {
   menu.addAction("插件管理…",this,[this]{plugins->panel();});
   menu.addAction("露娜设置…",this,[this]{
     MemoryDialog dialog(this);
+    dialog.tabs->addTab(new LifePage(planner),"每日活动");
     auto *clothes=new QComboBox;
     clothes->addItems(modes_->listModes());clothes->setCurrentText(modes_->currentMode());
     connect(clothes,&QComboBox::currentTextChanged,this,[this](const QString& name){
@@ -419,6 +427,7 @@ void MainWindow::showContextMenu(const QPoint& globalPos) {
     auto *addons=new QPushButton("插件管理…");
     connect(addons,&QPushButton::clicked,&dialog,[this]{plugins->panel();});
     dialog.appearance->addRow("陪伴",addons);
+    dialog.appearance->addRow("露娜音量",audio_->volumeControl());
     dialog.appearance->addRow("服装",clothes);
     dialog.appearance->addRow("立绘大小",scale);
     dialog.appearance->addRow("拖动修饰键",drag);

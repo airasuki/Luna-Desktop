@@ -43,9 +43,9 @@
   },
   {
     "name": "pet.zip",
-    "size": 89011838,
-    "sha256": "A2521DF1BA82CC9A95582D5070C5CD23D8EB1DA2DDCE6B524A74A226D660D94F",
-    "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/pet.zip",
+    "size": 87518107,
+    "sha256": "2E65EB282EE380B345DA28743C39EB94C5BFEF69F7FD2CF9A71F9C6011C6143F",
+    "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v4.1.0/pet.zip",
     "verify": {
       "fast/fast_voice.py": "80A6F5672C65B625566881D59CD6C6034BD68904F78D1DB9FC74953D3FF1EF3D",
       "origin/gsv/service.py": "3FBFD6B9EFBA68BFBEBC7EA9357102D1BD94F33E95FEB092159ADCFAB855CA0C"

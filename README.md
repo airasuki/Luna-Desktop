@@ -2,9 +2,9 @@
 
 用中文和露娜聊天，听她说日语，看中文字幕。按住 Alt 拖动她，用 Alt 加滚轮调整大小，右键换装、管理记忆或查看你们的关系。
 
-**[老用户 · 下载 4.0 更新工具 Luna-Update.cmd](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Update.cmd)**　·　**[新用户 · 下载 4.0 启动包 Luna-Windows.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Windows.zip)**
+**[老用户 · 下载 4.1 更新工具 Luna-Update.cmd](https://github.com/airasuki/Luna-Desktop/releases/download/v4.1.0/Luna-Update.cmd)**　·　**[新用户 · 下载 4.1 启动包 Luna-Windows.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v4.1.0/Luna-Windows.zip)**
 
-📖 [在线阅读使用说明](https://github.com/airasuki/Luna-Desktop/blob/main/Luna-Guide.txt)　·　[下载 TXT 使用说明](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Guide.txt)
+📖 [在线阅读使用说明](https://github.com/airasuki/Luna-Desktop/blob/main/Luna-Guide.txt)　·　[下载 TXT 使用说明](https://github.com/airasuki/Luna-Desktop/releases/download/v4.1.0/Luna-Guide.txt)
 
 启动包解压后，打开 Luna.cmd 旁的「使用说明.txt」即可离线阅读。已安装的用户可单独下载说明，无需重新安装。
 
@@ -13,19 +13,34 @@
 >
 > 下载 Windows 命令脚本时，浏览器可能会显示这类常规提示。确认你是从本项目 `airasuki/Luna-Desktop` 的 GitHub Release 下载，文件名是 `Luna-Update.cmd`，且看到的正是上面这条提示，就点击 **「保留」**。保存后按下方步骤更新。
 >
-> 如果来源不明、文件名不符，或安全软件明确报告病毒或恶意程序，请勿运行。可对照 [4.0 文件校验值](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/SHA256SUMS.txt) 核实文件。
+> 如果来源不明、文件名不符，或安全软件明确报告病毒或恶意程序，请勿运行。可对照 [4.1 文件校验值](https://github.com/airasuki/Luna-Desktop/releases/download/v4.1.0/SHA256SUMS.txt) 核实文件。
 
 ## 安装、更新与回退
 
 **第一次使用**　解压 `Luna-Windows.zip` 到新的本地目录，双击 `Luna.cmd`。首次下载约 5 GB，下载中断后可再次启动。单独下载更新工具无法安装桌宠。
 
-**已安装 3.5、3.6、3.7、3.8 或 3.9**　五个版本均可直接升级至 4.0。累积补丁约 351 KiB，无需逐版升级或重下模型。
+**已安装 3.5～4.0**　可直接升到 4.1，无需逐版安装或重新下载模型。
 
-1. 备份原安装目录中的 `private` 文件夹。退出露娜，运行 `Stop-Services.cmd`，等待约 5 秒。
-2. **本次请重新下载上方新版更新工具**。旧版更新工具不识别这次新增的语音文件，会提示补丁不兼容。把 `Luna-Update.cmd` 放到原来的 `Luna.cmd` 旁边，替换旧更新工具。不要用新启动包覆盖旧目录。
+1. 退出露娜，双击原目录的 `Stop-Services.cmd`，等服务退出后备份 `private` 文件夹。
+2. 4.0 用户可沿用原更新工具。3.5～3.9 用户请下载上方新版 `Luna-Update.cmd`，放在原来的 `Luna.cmd` 旁，替换旧更新工具。
 3. 双击 `Luna-Update.cmd`，按回车。工具会下载并校验最新正式版补丁。完成后照常双击原来的 `Luna.cmd`。若提示文件被占用，请确认露娜和服务都已退出，稍等再试。
 
 **想回退**　退出露娜和服务，再次运行新版更新工具，输入 `2` 并回车。请保留 `.luna-updates` 和原有的 `.installed-*` 安装标记。回退只恢复上次更新前的程序文件，聊天、记忆和设置不会随之回滚。
+
+## 4.1 新功能怎么用
+
+**先右键露娜 → 露娜设置 → 每日活动。** 想马上试试？打开「时间记录」，选「运动」和「30分」，点「添加」。再到「每日总结」生成草稿，改好后点「保存并加入记忆」。同一天再次保存会更新原文。
+
+- **番茄钟主题**　右键 → 番茄钟与日程。下拉选常用主题，也能直接输入「数学分析」。计时中改主题，剩余时间继续走。
+- **补录离开电脑的时间**　在「时间记录」输入“下午打了一个半小时羽毛球，晚上读书 30 分钟”，点「DeepSeek 整理」，核对后添加。没有起止时间的补录单独统计。时段重叠时优先计手动记录，其次专注，最后应用。
+- **记录应用**　右键 → 插件管理 → 应用感知，开启应用感知并勾选「在本机记录应用历史」。记录程序名、分类和时长，窗口标题不写入明细。默认保留 30 天，可在「权限与保留」调整或清空应用明细。
+- **问露娜之前做了什么**　在「每日活动 → 权限与保留」勾选跨天记忆和询问时分享统计，点「保存设置」。有记录后试问“昨天下午我在忙什么？”切换软件后，闲聊还可以参考上一项稳定活动，最多 15 分钟。
+- **跨天事项**　在「跨天事项」添加约定、改期或结束。自动提取还要开启聊天保存和自动记忆。希望她主动关心进展，请开启主动对话、允许主动对话使用记忆，并在「权限与保留」允许主动延续历史话题。每天最多跟进一次。短期情绪保留到次日，有日期的事项到约定日后两天，无日期的待办默认七天。准时通知请用日程提醒。
+- **露娜的日记**　在「日记编辑」生成、修改和保存。想自动写，开启每天写日记，再在「权限与保留」勾选「自动日记使用露娜口吻」并保存。
+- **音量增强**　右键 → 露娜设置 → 外观与操作 → 露娜音量。支持 0～300%、静音和恢复。超过 100% 的增益从下一句生效。
+- **聊天更贴合当下**　V1.2 的七个关系阶段都调整了日常闲聊和安慰的语气，减少主动邀赛。应用和播放状态只能提供线索，露娜看不到屏幕画面。
+
+应用历史、跨天记忆和主动跟进默认关闭。DeepSeek 整理、生成总结和日记会发送相关素材并消耗 API 额度。生成草稿前请核对界面中的发送范围。缩短保留期会清理超期明细，已保存的总结单独保留。
 
 ## 4.0 更新内容 · 降低本地语音资源占用
 
@@ -111,7 +126,7 @@
 ### 两种下载方式
 
 - 自动安装：下载页面上方的 Luna-Windows.zip，解压后双击 Luna.cmd。
-- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v4.0.0。
+- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v4.1.0。
 
 
 | 手动下载文件 | 大小 |
@@ -121,7 +136,7 @@
 | [cuda1.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda1.zip) | 1089 MB |
 | [cuda2.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda2.zip) | 976 MB |
 | [cuda3.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda3.zip) | 115 MB |
-| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/pet.zip) | 84.9 MB |
+| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v4.1.0/pet.zip) | 83.5 MiB |
 | [torch0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/torch0.zip) | 51 MB |
 | [voice0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/voice0.zip) | 1343 MB |
 

@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$base = 'https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0'
+$base = 'https://github.com/airasuki/Luna-Desktop/releases/download/v4.1.0'
 if ($PSScriptRoot.StartsWith('\\') -or $PSScriptRoot.Length -gt 80) { throw 'Please extract to a short local folder, e.g. D:\Luna' }
 if (-not (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue)) {throw 'NVIDIA driver required. Install the NVIDIA driver first.'}
 $driver = Get-Command nvidia-smi.exe -ErrorAction Stop
@@ -61,7 +61,7 @@ foreach ($part in $parts) {
 }
 # The voice base must be unpacked before the optimized 4.0 overlay.
 foreach ($entry in $parts) {
-    if ($entry.name -eq 'pet.zip' -and !(Test-Path -LiteralPath '.installed-400')) {
+    if ($entry.name -eq 'pet.zip' -and !(Test-Path -LiteralPath '.installed-410')) {
         foreach ($prop in $entry.verify.PSObject.Properties) {
             $file = Join-Path $PSScriptRoot $prop.Name
             if (!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $prop.Value) {
@@ -75,4 +75,4 @@ $cfg = Join-Path $PSScriptRoot 'app\pyvenv.cfg'
 [IO.File]::WriteAllText($cfg, "home = $PSScriptRoot\python`ninclude-system-site-packages = false`nversion = 3.12.14`n", [Text.UTF8Encoding]::new($false))
 & .\app\Scripts\python.exe -I -c "import torch, torchaudio, fastapi, sys; print(torch.cuda.get_device_name(0)); print(torch.ones(1,device='cuda').item())"
 if ($LASTEXITCODE -ne 0) {throw 'CUDA check failed. Please update the NVIDIA driver.'}
-New-Item -ItemType File -Path .installed-400 -Force | Out-Null
+New-Item -ItemType File -Path .installed-410 -Force | Out-Null
