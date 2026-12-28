@@ -22,10 +22,11 @@ root=Path.cwd()
 home=root/'.luna-updates'
 exe='client/build/luna_diary.exe'
 media='client/build/LunaMedia.exe'
-files={exe,media,*('fast/'+n+'.py' for n in 'cloud_chat luna_memory recall_index journal episodes affection semantic'.split()),
+voice={'fast/fast_voice.py','origin/gsv/service.py'}
+files={exe,media,*voice,*('fast/'+n+'.py' for n in 'cloud_chat luna_memory recall_index journal episodes affection semantic'.split()),
        *('fast/personas_v11/'+n+'.txt' for n in '普通 疏远 熟悉 亲近 爱慕 已交往-主仆 已交往-恋人'.split())}
 def target(n):
-    if n==exe and (root/'.installed-350').exists() and not any((root/n).exists() for n in ['.installed-360','.installed-370','.installed-380','.installed-390']):
+    if n==exe and (root/'.installed-350').exists() and not any((root/n).exists() for n in ['.installed-360','.installed-370','.installed-380','.installed-390','.installed-400']):
         return root/'client/build/luna_memory35.exe'
     return root/n
 
@@ -60,11 +61,20 @@ def write(path,data):
     with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
         f.write(data)
     tmp=Path(f.name)
-    try: os.replace(tmp,path)
+    try:
+        import time
+        for i in range(6):
+            try:
+                os.replace(tmp,path)
+                break
+            except PermissionError:
+                if i==5:raise
+                time.sleep(0.6)
     finally: tmp.unlink(missing_ok=True)
 
 def restore(folder):
     for n in sorted(files):
+        if n in voice and not (folder/'includes-voice').is_file():continue
         if n==media and not (folder/'includes-media').is_file():continue
         old=folder/n
         if old.exists(): write(target(n),old.read_bytes())
@@ -80,12 +90,15 @@ def apply(data):
         if target(n).exists():
             (backup/n).parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(target(n),backup/n)
+    (backup/'includes-voice').touch()
     (backup/'includes-media').touch()
     (backup/'ready').touch()
     pending=home/'pending'
     write(pending,backup.name.encode())
     try:
         for n in sorted(files): write(target(n),payload[n])
+        if any(target(n).read_bytes()!=v for n,v in payload.items()):
+            raise ValueError('写入校验未通过')
         os.replace(pending,home/'previous')
     except Exception:
         restore(backup)
@@ -103,19 +116,20 @@ def rollback(pointer):
     print('已恢复更新前的程序文件。')
 
 def main():
-    if not (root/'Luna.cmd').is_file() or not target(exe).is_file() or not any(target(n).exists() for n in ['.installed-350','.installed-360','.installed-370','.installed-380','.installed-390']):
-        raise ValueError('请放到已安装的 3.5、3.6、3.7、3.8 或 3.9 版 Luna.cmd 旁边。')
+    if not (root/'Luna.cmd').is_file() or not target(exe).is_file() or not any(target(n).exists() for n in ['.installed-350','.installed-360','.installed-370','.installed-380','.installed-390','.installed-400']):
+        raise ValueError('请放到已安装的 3.5、3.6、3.7、3.8、3.9 或 4.0 版 Luna.cmd 旁边。')
     for path in [home,*[target(n) for n in files]]:
         if path.resolve()!=path: raise ValueError('安装路径包含链接，停止更新')
     home.mkdir(exist_ok=True)
     with (home/'lock').open('a+b') as lock:
         lock.seek(0)
         msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
-        print('露娜 3.9 更新工具 · 请先退出露娜及启动器。')
-        with socket.socket() as sock:
-            sock.settimeout(0.5)
-            if sock.connect_ex(('127.0.0.1',8000))==0:
-                raise ValueError('后台服务仍在运行。请退出露娜，双击 Stop-Services.cmd 后重试。')
+        print('露娜 4.0 更新工具 · 请先退出露娜及启动器。')
+        for port in (8000,9880):
+            with socket.socket() as sock:
+                sock.settimeout(0.5)
+                if sock.connect_ex(('127.0.0.1',port))==0:
+                    raise ValueError('后台服务仍在运行。请退出露娜，双击 Stop-Services.cmd 后重试。')
         pending=home/'pending'
         if pending.exists():
             if input('上次更新中断，按回车恢复，输入其他内容取消。')=='': rollback(pending)

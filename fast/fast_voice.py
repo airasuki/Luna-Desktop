@@ -1,4 +1,7 @@
 """Qt-compatible local speech server. A URL is available before the WAV is ready."""
+# Keep numerical library pools local to the dedicated GPU speech process.
+import os
+os.environ.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='4', MKL_NUM_THREADS='4')
 from pathlib import Path
 import sys, time, uuid, threading, functools, logging
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
@@ -16,7 +19,7 @@ pending=OrderedDict()
 guard=threading.Lock()
 directory=Path(args.out_dir)/'fast'
 directory.mkdir(parents=True,exist_ok=True)
-svc=service.TTSService(args.device,not args.full_precision,args.hubert_path,args.bert_path,args.gpt_path,args.sovits_path)
+svc=service.TTSService(args.device,not args.full_precision,args.hubert_path,args.bert_path,args.gpt_path,args.sovits_path,lazy_bert=True)
 # Single immutable voice per service process. Replace entries if the reference file changes.
 def memo(fn, key):
     saved=None
@@ -32,7 +35,25 @@ def ref_key(p):
     f=Path(p)
     s=f.stat()
     return (str(f.resolve()),s.st_mtime_ns,s.st_size)
-svc._encode_prompt_semantics=memo(svc._encode_prompt_semantics,ref_key)
+# Only cache misses execute this function. The single worker owns the encoder.
+_encode_reference=svc._encode_prompt_semantics
+def encode_reference(path):
+    if svc.ssl is None:
+        svc.ssl=service.load_ssl(args.hubert_path,svc.device,svc.is_half)
+    try:
+        return _encode_reference(path)
+    finally:
+        svc.ssl=None
+
+svc._encode_prompt_semantics=memo(encode_reference,ref_key)
+
+def finish_warmup():
+    # One-time cleanup only. Keep the graph and live inference buffers intact.
+    import gc
+    gc.collect()
+    if str(args.device).startswith('cuda'):
+        service.torch.cuda.empty_cache()
+
 service.get_spepc=memo(service.get_spepc,lambda h,p,*a:(id(h),ref_key(p),a))
 if svc.sv is not None:
     svc.sv.compute_embedding3=memo(svc.sv.compute_embedding3,lambda wav:(ref_key(args.ref_wav),wav.data_ptr()))
@@ -94,4 +115,5 @@ def audio(name:str):
 
 if __name__=='__main__':
     pool.submit(render,'おはよう。','ja').result()
+    pool.submit(finish_warmup).result()
     uvicorn.run(app,host='127.0.0.1',port=args.port,access_log=False)

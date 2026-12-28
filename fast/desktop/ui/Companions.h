@@ -705,7 +705,7 @@ public:
 
 inline void Companions::panel(){
  QDialog d(QApplication::activeModalWidget()?QApplication::activeModalWidget():host);
- d.setWindowTitle("露娜 · 插件管理   3.9");d.resize(695,525);
+ d.setWindowTitle("露娜 · 插件管理   4.0");d.resize(695,525);
  d.setStyleSheet("QDialog{background:#f4f6fb;color:#202842} QListWidget,QPlainTextEdit,QLineEdit,QSpinBox,QComboBox{background:white;color:#233453;border:1px solid #dae1ec;border-radius:5px;padding:5px} QListWidget::item{padding:10px 6px} QListWidget::item:selected{background:#e3eaff;color:#2449a4} QLabel,QCheckBox{color:#243553} QPushButton{padding:6px 12px;border-radius:6px;background:#e2e9f9;color:#204180} QPushButton:hover{background:#ccdaf9} QScrollArea{border:0;background:transparent}");
  auto all=new QVBoxLayout(&d);all->setContentsMargins(20,18,20,16);
  auto top=new QLabel("陪伴插件     /     更改即时生效 · 关闭后停止对应任务");all->addWidget(top);

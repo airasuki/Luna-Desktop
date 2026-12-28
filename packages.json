@@ -30,12 +30,6 @@
     "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda3.zip"
   },
   {
-    "name": "pet.zip",
-    "size": 89008267,
-    "sha256": "97340508B314E03D3D0D7AE557C1D94F15B5BF9F564CFA0E3A96FF940C961F7B",
-    "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/pet.zip"
-  },
-  {
     "name": "torch0.zip",
     "size": 53804757,
     "sha256": "ED3902AC60E17475F7C3E65E886E44F2EF1CE3989A6C02A2055253DFC7946D92",
@@ -46,5 +40,15 @@
     "size": 1407777801,
     "sha256": "4939B8C8973D3A3CF405B480B4B6518BF43DF07BABA312CBBCE1E35D89457A29",
     "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/voice0.zip"
+  },
+  {
+    "name": "pet.zip",
+    "size": 89011838,
+    "sha256": "A2521DF1BA82CC9A95582D5070C5CD23D8EB1DA2DDCE6B524A74A226D660D94F",
+    "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/pet.zip",
+    "verify": {
+      "fast/fast_voice.py": "80A6F5672C65B625566881D59CD6C6034BD68904F78D1DB9FC74953D3FF1EF3D",
+      "origin/gsv/service.py": "3FBFD6B9EFBA68BFBEBC7EA9357102D1BD94F33E95FEB092159ADCFAB855CA0C"
+    }
   }
 ]

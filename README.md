@@ -2,26 +2,34 @@
 
 用中文和露娜聊天，听她说日语，看中文字幕。按住 Alt 拖动她，用 Alt 加滚轮调整大小，右键换装、管理记忆或查看你们的关系。
 
-**[老用户下载 Luna-Update.cmd](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/Luna-Update.cmd)**　·　**[新用户下载 Luna-Windows.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/Luna-Windows.zip)**
+**[老用户 · 下载 4.0 更新工具 Luna-Update.cmd](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Update.cmd)**　·　**[新用户 · 下载 4.0 启动包 Luna-Windows.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Windows.zip)**
 
 > [!IMPORTANT]
 > **下载时看到「Luna-Update.cmd 可能会损害你的设备。是否仍要保留？」怎么办？**
 >
 > 下载 Windows 命令脚本时，浏览器可能会显示这类常规提示。确认你是从本项目 `airasuki/Luna-Desktop` 的 GitHub Release 下载，文件名是 `Luna-Update.cmd`，且看到的正是上面这条提示，就点击 **「保留」**。保存后按下方步骤更新。
 >
-> 如果来源不明、文件名不符，或安全软件明确报告病毒或恶意程序，请勿运行。可对照 [3.9 文件校验值](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/SHA256SUMS.txt) 核实文件。
+> 如果来源不明、文件名不符，或安全软件明确报告病毒或恶意程序，请勿运行。可对照 [4.0 文件校验值](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/SHA256SUMS.txt) 核实文件。
 
 ## 安装、更新与回退
 
 **第一次使用**　解压 `Luna-Windows.zip` 到新的本地目录，双击 `Luna.cmd`。首次下载约 5 GB，下载中断后可再次启动。单独下载更新工具无法安装桌宠。
 
-**已安装 3.5、3.6、3.7 或 3.8**　四个版本都可以直升 3.9，无需逐版升级或重下模型。3.9 累积补丁约 346 KB。
+**已安装 3.5、3.6、3.7、3.8 或 3.9**　五个版本均可直接升级至 4.0。累积补丁约 351 KiB，无需逐版升级或重下模型。
 
 1. 备份原安装目录中的 `private` 文件夹。退出露娜，运行 `Stop-Services.cmd`，等待约 5 秒。
-2. **本次请重新下载上方新版更新工具**。旧工具不识别新增的媒体组件。把 `Luna-Update.cmd` 放到原来的 `Luna.cmd` 旁边，替换旧更新工具。不要用新启动包覆盖旧目录。
+2. **本次请重新下载上方新版更新工具**。旧版更新工具不识别这次新增的语音文件，会提示补丁不兼容。把 `Luna-Update.cmd` 放到原来的 `Luna.cmd` 旁边，替换旧更新工具。不要用新启动包覆盖旧目录。
 3. 双击 `Luna-Update.cmd`，按回车。工具会下载并校验最新正式版补丁。完成后照常双击原来的 `Luna.cmd`。若提示文件被占用，请确认露娜和服务都已退出，稍等再试。
 
 **想回退**　退出露娜和服务，再次运行新版更新工具，输入 `2` 并回车。请保留 `.luna-updates` 和原有的 `.installed-*` 安装标记。回退只恢复上次更新前的程序文件，聊天、记忆和设置不会随之回滚。
+
+## 4.0 更新内容 · 降低本地语音资源占用
+
+- 日语语音按需加载中文 BERT。缓存参考音频特征后释放 HuBERT，参考音频变化时再加载。
+- 限制语音进程的 CPU 线程数，预热结束后清理空闲显存缓存。保留 GPT、SoVITS 和 CUDA Graph 加速，未降低模型精度或采样率。
+- 本机对照测试（i9-13900HX、RTX 5070 Ti Laptop、32 GB 内存）中，连续合成后语音进程的私有提交量从 7.21 降至 4.37 GiB，驻留内存从 3.44 降至 3.05 GiB，显存增量从 1935 降至 1103 MiB。私有提交量和物理内存占用是不同指标。
+- 在同一台电脑上完成相同预热后，固定随机种子，6 段日语各合成 3 次。18 对 WAV 的采样数据相同，平均合成时间从 0.515 秒变为 0.516 秒。首次启动需等待模型预热，冷启动和不同环境下的音频不保证逐点相同。结果仅代表本机样本，实际占用和速度会随硬件、文本及运行时间变化。
+- 继续支持陪伴插件、番茄钟、日程和情境提醒。保留原来的聊天提示词、记忆和设置。语音仍在本地合成。
 
 ## 3.9 更新内容
 
@@ -99,7 +107,7 @@
 ### 两种下载方式
 
 - 自动安装：下载页面上方的 Luna-Windows.zip，解压后双击 Luna.cmd。
-- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v3.9.0。
+- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v4.0.0。
 
 
 | 手动下载文件 | 大小 |
@@ -109,7 +117,7 @@
 | [cuda1.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda1.zip) | 1089 MB |
 | [cuda2.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda2.zip) | 976 MB |
 | [cuda3.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda3.zip) | 115 MB |
-| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/pet.zip) | 84.9 MB |
+| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/pet.zip) | 84.9 MB |
 | [torch0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/torch0.zip) | 51 MB |
 | [voice0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/voice0.zip) | 1343 MB |
 

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist ".installed-390" goto install
+if not exist ".installed-400" goto install
 findstr.exe /I /L /C:"home = %CD%\python" "app\pyvenv.cfg" >nul 2>&1
 if not errorlevel 1 goto launch
 :install
