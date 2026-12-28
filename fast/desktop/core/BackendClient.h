@@ -19,6 +19,7 @@ class BackendClient : public QObject {
 public:
   explicit BackendClient(QObject* parent=nullptr);
 
+  QString environment, previousGreeting;
   // URLs
   void setLlmBaseUrl(const QUrl& base);            // e.g. http://127.0.0.1:8000
   void setTtsBaseUrl(const QUrl& base);            // e.g. http://127.0.0.1:9880

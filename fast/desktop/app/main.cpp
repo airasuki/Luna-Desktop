@@ -40,8 +40,59 @@ static void loadQss(QApplication& app) {
   // no stylesheet found → fine; app still runs
 }
 
+#include "../ui/Test39.h"
 int main(int argc, char *argv[]) {
   QApplication app(argc, argv);
+  if(app.arguments().contains("--check-planner")){
+    QTemporaryDir tmp;
+    if(!tmp.isValid())return 70;
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,tmp.path());
+    app.setOrganizationName("PlannerTest");app.setApplicationName("Test");
+    QWidget host;Companions c(&host);
+    int shown=0;
+    c.busy=[](){return false;};
+    c.present=[&](QString,QString,QUrl){++shown;};
+    LunaPlanner p(&c);
+    p.openPanel();p.natural->setChecked(false);
+    p.start->click();p.dispatch();
+    if(shown!=1||!p.deadline)return 71;
+    p.start->click();if(!p.remaining||p.deadline)return 72;
+    p.start->click();
+    auto n=p.now();
+    p.segmentStart=n-60;p.deadline=n;p.advance(n);
+    if(!p.resting||p.timerCue!="专注结束")return 73;
+    p.advance(p.deadline);
+    if(p.resting||p.timerCue!="休息结束")return 74;
+    p.reset->click();
+    auto t=QDateTime::fromSecsSinceEpoch(n);
+    p.items.append({"1","测试",t.addSecs(120),0,true});
+    if(p.due(n).stage!=1||p.due(n+120).stage!=2||p.due(n+721).stage!=3)return 75;
+    p.items[0].when=t;p.items[0].done=true;
+    if(p.due(n).reason!="今日完成")return 76;
+    p.items.append({"2","测试",t.addDays(-2),1,false});
+    p.nextSpeech=0;p.dispatch();
+    if(p.items[1].when<=t||shown!=2)return 77;
+    p.save();LunaPlanner restored(&c);
+    if(restored.items.size()!=2||restored.stats.value(t.date()).first!=1)return 78;
+    if(app.arguments().contains("--check-dialogue")){
+        p.natural->setChecked(true);p.speak->setChecked(false);
+        p.topic->setText("数学分析");p.start->click();p.nextSpeech=0;p.dispatch();
+        QElapsedTimer wait;wait.start();
+        while(shown<3&&wait.elapsed()<8000){app.processEvents();QThread::msleep(10);}
+        if(shown!=3||c.greeting!="测试回应")return 79;
+    }
+    return 0;
+  }
+
+  if(app.arguments().contains("--installed-programs")){
+    auto apps=Companions::installedPrograms();
+    auto bytes=QJsonDocument(QJsonArray::fromStringList(apps)).toJson(QJsonDocument::Compact);
+    DWORD written=0;
+    bool ok=WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),bytes.constData(),DWORD(bytes.size()),&written,nullptr);
+    return ok&&written==DWORD(bytes.size())?0:1;
+  }
+  if(app.arguments().contains("--check-plugins"))return test39();
   QApplication::setApplicationName("luna-sama");
   QApplication::setOrganizationName("nana14");
   if(app.arguments().contains("--check-key")){
@@ -174,6 +225,7 @@ int main(int argc, char *argv[]) {
   auto restore=[&]{w.showNormal(); w.raise(); w.activateWindow();};
   trayMenu.addAction("显示露娜",restore);
   trayMenu.addAction("隐藏露娜",&w,&QWidget::hide);
+  trayMenu.addAction("番茄钟与日程…",&w,[&]{w.planner->openPanel();});
   trayMenu.addSeparator();
   trayMenu.addAction("退出露娜",[]{qApp->quit();});
   tray.setContextMenu(&trayMenu);
@@ -204,3 +256,4 @@ int main(int argc, char *argv[]) {
   if(!stop.waitForFinished(15000) || stop.exitCode()!=0)return 34;
   return status;
 }
+

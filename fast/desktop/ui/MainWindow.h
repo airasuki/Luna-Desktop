@@ -9,6 +9,8 @@
 #include <QPoint>
 #include "../core/EmotionSpriteController.h"   // ⬅ add this include
 
+class Companions;
+class LunaPlanner;
 class CharacterView;
 class IOOverlay;
 class ModeManager;
@@ -22,6 +24,8 @@ class AudioPlayer;       // <-- add
 class MainWindow : public QWidget {
   Q_OBJECT
 public:
+  Companions* plugins=nullptr;
+  LunaPlanner* planner=nullptr;
   explicit MainWindow(QWidget* parent = nullptr);
 
 protected:

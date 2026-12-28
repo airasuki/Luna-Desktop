@@ -116,6 +116,7 @@ void IOOverlay::fitPanel() {
   update();
 }
 
+bool IOOverlay::editing() const {return edit_->hasFocus() || !edit_->toPlainText().isEmpty();}
 void IOOverlay::showStatus(const QString& text) { toOutput(text); }
 void IOOverlay::showOutput(const QString& text) { toOutput(text); }
 void IOOverlay::backToInputMode()               { toInput();      }

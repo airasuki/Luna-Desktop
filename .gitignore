@@ -31,3 +31,5 @@ unity.cpp
 !/Luna-Update.cmd
 !/fast/personas_v11/
 !/fast/personas_v11/*.txt
+
+!/fast/*.cs

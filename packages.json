@@ -31,9 +31,9 @@
   },
   {
     "name": "pet.zip",
-    "size": 87380324,
-    "sha256": "1F5B340BE6630AA9A863D61C39A8241FFF2BEC5E5FC5C7DC54B78E40BA3C90DC",
-    "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v3.8.0/pet.zip"
+    "size": 89008267,
+    "sha256": "97340508B314E03D3D0D7AE557C1D94F15B5BF9F564CFA0E3A96FF940C961F7B",
+    "url": "https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/pet.zip"
   },
   {
     "name": "torch0.zip",

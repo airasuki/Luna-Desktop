@@ -58,6 +58,9 @@ void BackendClient::submit(const QString& userText) {
     payload["diary"]=payload["persist"].toBool() && settings.value("daily_diary",true).toBool();
     payload["auto_memory"]=payload["persist"].toBool() && settings.value("auto_memory",true).toBool();
   }
+  if(!environment.isEmpty()) payload["environment"]=environment;
+  if(!previousGreeting.isEmpty()) payload["previous_greeting"]=previousGreeting;
+  previousGreeting.clear(); environment.clear();
   auto* rep = nam_->post(req, QJsonDocument(payload).toJson(QJsonDocument::Compact));
   connect(rep,&QNetworkReply::readyRead,this,[this,rep]{
     while (rep->canReadLine()) {

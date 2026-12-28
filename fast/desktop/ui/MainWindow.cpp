@@ -18,6 +18,8 @@ Snap to corner on first run; Draggable by left-button drag on anywhere of the co
 */
 
 #include "MainWindow.h"
+#include "Companions.h"
+#include "Planner.h"
 #include "MemoryDialog.h"
 #include "ApiDialog.h"
 #include "RelationshipDialog.h"
@@ -180,10 +182,24 @@ void MainWindow::connectSignals() {
   backend_->setTtsBaseUrl(QUrl(QStringLiteral("http://127.0.0.1:9880"))); // your SoVITS
   backend_->setTextLang(QStringLiteral("ja"));
 
+  plugins=new Companions(this);
+  plugins->busy=[this]{return replying_ || !isVisible() || io_->editing() || QApplication::activeModalWidget() || QApplication::activePopupWidget();};
+  plugins->present=[this](QString text,QString emotion,QUrl url){
+    cancelIdleFadeAndRestore(); replying_=true; io_->show(); replyText_=text;
+    io_->showOutput(text); emoCtrl_->applyEmotion(emotion);
+    if(!url.isEmpty())audio_->play(url);
+    startReenableGate(!url.isEmpty());
+  };
+  plugins->reload();
+  planner=new LunaPlanner(plugins);
+  if(qApp->arguments().contains("--classify-installed"))plugins->startBatch();
   connect(io_, &IOOverlay::submitted, this, [this](const QString& text){
     // IOOverlay already switched to "…" (output mode, disabled)
     cancelIdleFadeAndRestore();
     replying_=true;
+    backend_->environment=plugins->context();
+    backend_->previousGreeting=plugins->greeting;
+    plugins->user();
     backend_->submit(text);
   });
 
@@ -385,6 +401,8 @@ void MainWindow::showContextMenu(const QPoint& globalPos) {
   QMenu menu;
   menu.addAction("DeepSeek 设置…",this,[this]{LunaKey::edit(this);});
   menu.addAction("关系设置…",this,[this]{RelationshipDialog panel(this);panel.exec();});
+  menu.addAction("番茄钟与日程…",this,[this]{planner->openPanel();});
+  menu.addAction("插件管理…",this,[this]{plugins->panel();});
   menu.addAction("露娜设置…",this,[this]{
     MemoryDialog dialog(this);
     auto *clothes=new QComboBox;
@@ -398,6 +416,9 @@ void MainWindow::showContextMenu(const QPoint& globalPos) {
     auto *drag=new QComboBox;
     drag->addItems({"Alt","Ctrl","Shift","None"});drag->setCurrentText(modToKey(dragMod_));
     connect(drag,&QComboBox::currentTextChanged,this,[this](const QString& k){setDragModifier(keyToMod(k),true);});
+    auto *addons=new QPushButton("插件管理…");
+    connect(addons,&QPushButton::clicked,&dialog,[this]{plugins->panel();});
+    dialog.appearance->addRow("陪伴",addons);
     dialog.appearance->addRow("服装",clothes);
     dialog.appearance->addRow("立绘大小",scale);
     dialog.appearance->addRow("拖动修饰键",drag);

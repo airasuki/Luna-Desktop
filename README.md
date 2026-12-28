@@ -2,15 +2,22 @@
 
 [![老用户 · 下载更新工具](https://img.shields.io/badge/老用户-下载更新工具-168447?style=for-the-badge)](https://github.com/airasuki/Luna-Desktop/releases/latest/download/Luna-Update.cmd)
 
-**[新用户 · 下载 Windows 完整版启动包](https://github.com/airasuki/Luna-Desktop/releases/download/v3.8.0/Luna-Windows.zip)**　·　[查看版本与校验值](https://github.com/airasuki/Luna-Desktop/releases/tag/v3.8.0)
+**[新用户 · 下载 Windows 完整版启动包](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/Luna-Windows.zip)**　·　[查看版本与校验值](https://github.com/airasuki/Luna-Desktop/releases/tag/v3.9.0)
 
 用中文和露娜聊天，听她说日语，看中文字幕。按住 Alt 拖动她，用 Alt 加滚轮调整大小，右键换装、管理记忆或查看你们的关系。
 
-## 已安装用户如何更新和回退
+## 3.9 安装和更新
 
-退出露娜，把下载的 **Luna-Update.cmd** 放到 **Luna.cmd** 旁边。双击更新工具，按回车更新，或输入 **2** 回退到上一次更新前的版本。
+- **首次使用**　[下载 Luna-Windows.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/Luna-Windows.zip)，解压到新的本地目录，双击 Luna.cmd。首次约 5 GB。单独运行更新工具只会显示安装指引。
+- **已安装 3.5 至 3.8**　[重新下载 3.9 的 Luna-Update.cmd](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/Luna-Update.cmd)，放在原来的 Luna.cmd 同一目录。退出露娜，双击 Stop-Services.cmd，再双击新版更新工具按回车。3.6 可以直接升级，无需逐版更新或重下模型。升级后仍用原来的 Luna.cmd 启动。旧更新工具会拒绝带媒体组件的新补丁。
+- **回退**　退出露娜和服务，再运行新版更新工具输入 2。保留 .luna-updates 目录。只恢复上一次更新前的程序文件。更新前建议备份 private，回退不会还原聊天、设置或数据库。不要把新启动包覆盖到旧版安装目录。
+- 更新工具跟随 GitHub 最新正式版。仅支持本仓库已完成安装的 Windows 版。请勿删除原来的 .installed-* 安装标记。
 
-工具只更新当前文件夹的程序和新版提示词。请保留隐藏备份目录 `.luna-updates`。回退只恢复上一次更新前的程序文件，不会倒回聊天、记忆或设置。若最新正式版没有配套的 Luna-Patch.zip，工具会停止，不会覆盖原文件。
+## 3.9 更新内容
+
+- 右键露娜打开「插件管理」。应用、标题、媒体、离开、时间、主动对话和智能免打扰七项默认关闭。支持自定义应用分类与可选的已安装应用扫描。媒体识别依赖播放器、浏览器和 Windows 提供的信号，静音或多标签页时可能误判。
+- 右键露娜或托盘打开「番茄钟与日程」。自定义专注与休息时间，暂停、继续，按日查看记录。可编辑日程、完成任务、推迟提醒，支持一次、每天或每周的定时提醒。运行中才能提醒，隐藏或忙碌时可能延后。
+- 情境提醒沿用现有人设，根据允许使用的近期对话区分安慰与玩笑，可能误判。未改普通聊天提示词。启用情境对话后，相关标题、时间、进度、获准的环境线索和记忆会发给 DeepSeek。备注仅本地。窗口标题可能含私人信息。自动分类会提交程序文件名。联网功能会消耗个人 API 额度。
 
 ## 3.8 更新内容
 
@@ -50,7 +57,7 @@
 ### 两种下载方式
 
 - 自动安装：下载页面上方的 Luna-Windows.zip，解压后双击 Luna.cmd。
-- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v3.8.0。
+- 手动准备：下载同一个启动包，再按 packages.json 中的 url 下载全部八个 ZIP，放入 Luna 目录下的 downloads 文件夹，保留原文件名。双击 Luna.cmd 会校验并解压本地文件。运行库和语音模型沿用 v3.5.0，pet.zip 必须使用 v3.9.0。
 
 
 | 手动下载文件 | 大小 |
@@ -60,7 +67,7 @@
 | [cuda1.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda1.zip) | 1089 MB |
 | [cuda2.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda2.zip) | 976 MB |
 | [cuda3.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/cuda3.zip) | 115 MB |
-| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.8.0/pet.zip) | 85 MB |
+| [pet.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.9.0/pet.zip) | 84.9 MB |
 | [torch0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/torch0.zip) | 51 MB |
 | [voice0.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v3.5.0/voice0.zip) | 1343 MB |
 
@@ -80,4 +87,4 @@
 
 ## 开发者
 
-`fast/desktop` 为 Qt 客户端，`fast/cloud_chat.py` 负责对话，`fast/personas` 保存 V1.0，fast/personas_v11 保存 V1.1，V1.2 在 V1.1 上追加 fast/cloud_chat.py 的 STYLE_12，`fast/fast_voice.py` 和 `fast/voice_graph.py` 负责语音。运行服务仅监听本机 8000 和 9880 端口。构建客户端可参照 build-fast.ps1，需准备 Qt 6 MinGW 开发环境。发布包清单及 SHA-256 见 packages.json。
+`fast/desktop` 为 Qt 客户端，`fast/cloud_chat.py` 负责对话，`fast/personas` 保存 V1.0，fast/personas_v11 保存 V1.1，V1.2 在 V1.1 上追加 fast/cloud_chat.py 的 STYLE_12，`fast/fast_voice.py` 和 `fast/voice_graph.py` 负责语音。运行服务仅监听本机 8000 和 9880 端口。使用 build-fast.ps1 -QtRoot 指向 Qt 6 MinGW 开发目录，需准备 g++、windres、.NET Framework 编译器和 Windows WinMetadata。发布包清单及 SHA-256 见 packages.json。

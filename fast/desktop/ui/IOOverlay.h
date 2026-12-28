@@ -17,6 +17,7 @@ public:
 
   void setBounds(const QRect& r);
   void setNames(const QString& userName, const QString& charName);
+  bool editing() const;
   void showStatus(const QString& text);
   void showOutput(const QString& text);
   void backToInputMode();
