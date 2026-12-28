@@ -4,6 +4,10 @@
 
 **[老用户 · 下载 4.0 更新工具 Luna-Update.cmd](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Update.cmd)**　·　**[新用户 · 下载 4.0 启动包 Luna-Windows.zip](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Windows.zip)**
 
+📖 [在线阅读使用说明](https://github.com/airasuki/Luna-Desktop/blob/main/Luna-Guide.txt)　·　[下载 TXT 使用说明](https://github.com/airasuki/Luna-Desktop/releases/download/v4.0.0/Luna-Guide.txt)
+
+启动包解压后，打开 Luna.cmd 旁的「使用说明.txt」即可离线阅读。已安装的用户可单独下载说明，无需重新安装。
+
 > [!IMPORTANT]
 > **下载时看到「Luna-Update.cmd 可能会损害你的设备。是否仍要保留？」怎么办？**
 >
