@@ -19,6 +19,7 @@
 #include <QTabWidget>
 #include <QInputDialog>
 #include "ApiDialog.h"
+#include "DiaryPanel.h"
 #include "RelationshipDialog.h"
 
 class MemoryDialog : public QDialog {
@@ -200,7 +201,7 @@ class MemoryDialog : public QDialog {
     ask({{"action",action},{"key",key},{"field",name},{"confirmed",true}});
   }
   void describe(int n){
-    const QStringList labels={"关闭 · 只保留最近对话","浅度 · 最多调用 1 条","标准 · 最多调用 2 条","深入 · 最多调用 4 条"};
+    const QStringList labels={"关闭 · 只保留最近对话","浅度 · 少量相关记忆","标准 · 按话题检索","深入 · 扩展检索范围"};
     info.setText("回忆深度　"+labels.at(n));
   }
   void filterNotes(QString q){
@@ -249,20 +250,16 @@ public:
     settingsBox->addLayout(identityBar);
     auto *styleRow=new QHBoxLayout;
     auto *version=new QComboBox;
-    version->addItems({"V1.0","V1.1","V1.2"});
-    version->setCurrentText("V"+settings.value("prompt_version_38","1.2").toString());
+    version->addItems({"V1.0","V1.1","V1.2","V1.3","V1.4"});
+    version->setCurrentText("V"+settings.value("prompt_version_38","1.3").toString());
     connect(version,&QComboBox::currentTextChanged,this,[this](QString v){settings.setValue("prompt_version_38",v.mid(1));});
     auto *temperature=new QDoubleSpinBox;
     temperature->setRange(0,2);temperature->setDecimals(1);temperature->setSingleStep(0.1);
     temperature->setValue(settings.value("chat_temperature",0.6).toDouble());
     connect(temperature,&QDoubleSpinBox::valueChanged,this,[this](double v){settings.setValue("chat_temperature",v);});
-    auto *adaptive=new QCheckBox("自动调节");
-    adaptive->setChecked(settings.value("auto_temperature",false).toBool());
-    adaptive->setToolTip("按关键词判断，认真倾诉降低 0.2，玩笑提高 0.1，其他情况保持设定值。");
-    connect(adaptive,&QCheckBox::toggled,this,[this](bool v){settings.setValue("auto_temperature",v);});
     styleRow->addWidget(new QLabel("提示词"));styleRow->addWidget(version);
     styleRow->addSpacing(20);styleRow->addWidget(new QLabel("对话温度"));styleRow->addWidget(temperature);
-    styleRow->addWidget(adaptive);styleRow->addStretch();settingsBox->addLayout(styleRow);
+    styleRow->addStretch();settingsBox->addLayout(styleRow);
     auto *recent=new QSpinBox;
     recent->setObjectName("recentTurns");
     recent->setRange(1,20);recent->setSuffix(" 轮");
@@ -303,7 +300,7 @@ public:
     connect(&save,&QCheckBox::toggled,this,[this](bool on){QSignalBlocker guard(&automatic);automatic.setEnabled(on);automatic.setChecked(on && settings.value("auto_memory",true).toBool());});
     diary.setChecked(settings.value("daily_diary",true).toBool());
     connect(&diary,&QCheckBox::toggled,this,[this](bool on){settings.setValue("daily_diary",on);});
-    options->addWidget(&diary);
+
     options->addWidget(&save);options->addWidget(&automatic);options->addWidget(&allow);
     connect(&save,&QCheckBox::toggled,this,[this](bool on){settings.setValue("save_history",on);});
     connect(&allow,&QCheckBox::toggled,this,[this](bool on){settings.setValue("allow_memory",on);enableWrite(on);});
@@ -321,7 +318,18 @@ public:
     auto *journalPage=new QWidget;
     tabs->addTab(journalPage,"露娜日记");
     auto *journalLayout=new QVBoxLayout(journalPage);
-    journalLayout->addWidget(new QLabel("当天有保存的聊天时自动写日记，同一天持续更新。关闭后待处理内容会在下次启动补写。"));
+    auto clockRow=new QHBoxLayout;
+    journalLayout->addLayout(clockRow);clockRow->addWidget(&diary);
+    auto clockEdit=new QTimeEdit(QTime::fromString(settings.value("diary_at","23:00").toString(),"HH:mm"));
+    clockEdit->setDisplayFormat("HH:mm");clockRow->addWidget(clockEdit);
+    connect(clockEdit,&QTimeEdit::timeChanged,this,[this](QTime t){settings.setValue("diary_at",t.toString("HH:mm"));});
+    auto more=new QCheckBox("附带总结与活动（需授权共享）");
+    more->setChecked(settings.value("diary_extra",false).toBool());clockRow->addWidget(more);
+    connect(more,&QCheckBox::toggled,this,[this](bool b){settings.setValue("diary_extra",b);});
+    auto fill=new QPushButton("按天补写…");clockRow->addWidget(fill);
+    connect(fill,&QPushButton::clicked,this,[this]{DiaryPanel dlg(this);dlg.exec();ask({{"action","list"}});});
+    auto tip=new QLabel("自动写作需保存聊天，启动时补最近七天。默认本地摘录，想看露娜亲笔日记请到「每日活动 → 权限与保留」开启 DeepSeek 日记。日记不加入记忆。");
+    tip->setWordWrap(true);journalLayout->addWidget(tip);
     diaries.setWordWrap(true);
     journalLayout->addWidget(&diaries);
     auto *refreshDiary=new QPushButton("刷新日记与记忆");
@@ -393,3 +401,4 @@ public:
   }
 };
 inline void showMemoryDialog(QWidget *parent){MemoryDialog dialog(parent);dialog.exec();}
+

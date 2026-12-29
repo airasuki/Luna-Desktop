@@ -583,7 +583,7 @@ public:
         schedule();
         QJsonObject data{{"reason",cue.reason},{"title",cue.title},{"progress",info},{"previous",pet->on("recall")?lastNotice.left(120):QString()},
           {"environment",pet->context().left(1500)},{"recall",pet->on("recall")},
-          {"prompt_version",QSettings().value("prompt_version_38","1.2").toString()}};
+          {"prompt_version",QSettings().value("prompt_version_38","1.3").toString()}};
         QNetworkRequest req(QUrl(qApp->arguments().contains("--check-planner")?
             "http://127.0.0.1:18739/companion/plan":"http://127.0.0.1:8000/companion/plan"));
         req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");

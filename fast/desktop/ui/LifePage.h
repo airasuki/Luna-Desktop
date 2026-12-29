@@ -207,7 +207,7 @@ public:
             button(bar,"删除",[this,book]{if(confirm("确认删除所选日期的内容？"))request(book?"removeDiary":"removeSummary");});
         }
         auto ev=tab("跨天事项");
-        ev->addWidget(new QLabel("全部日期 · 到期后停止主动关心，过期超过 30 天自动清理。"));
+        ev->addWidget(new QLabel("跨天记忆 · 在「权限与保留」开启。到期停止跟进，过期超过 30 天清理。"));
         ev->addWidget(events);
         auto bar=row(ev);
         button(bar,"添加约定",[this]{eventDialog({});});

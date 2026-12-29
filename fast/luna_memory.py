@@ -131,6 +131,7 @@ class Memory:
         self.session=None
         with closing(idx.connect(self.path)) as db:
             db.executescript("""
+            CREATE TABLE IF NOT EXISTS restart_boundary(last INTEGER);
             CREATE TABLE IF NOT EXISTS turns(id INTEGER PRIMARY KEY AUTOINCREMENT,
               session TEXT,created TEXT DEFAULT(datetime('now','localtime')),
               original TEXT,ja TEXT,emotion TEXT,reply TEXT,subtitle TEXT);
@@ -167,13 +168,15 @@ class Memory:
     def connect(self):
         return sqlite3.connect(self.path,timeout=.01)
 
-    def context(self,session,text,ja,depth,count,window=5,semantic=True):
+    def context(self,session,text,ja,depth,count,window=5,semantic=True,smart=False):
         if self.session!=session:
             self.session=session
             self.recent.clear()
         self.window=window
         while len(self.recent)>window:self.recent.popleft()
         if not depth:return list(self.recent),''
+        import recency
+        if smart:text=ja=recency.query(text,self.recent)
         start=time.monotonic()
         topics=topics_for(text,ja)
         block=''
@@ -188,9 +191,9 @@ class Memory:
                             import logging
                             logging.exception('Semantic query failed')
                     rows=episodes.recall(db,text,rows)
-            block=idx.fit(rows,count,depth=depth)
+            block=recency.fit(rows,text,depth,count) if smart else idx.fit(rows,count,depth=depth)
         except sqlite3.OperationalError:pass
-        return list(self.recent),block if time.monotonic()-start<.100 else ''
+        return list(self.recent),block if smart or time.monotonic()-start<.100 else ''
 
     def reindex(self,db):
         if self.index:
@@ -273,7 +276,10 @@ class Memory:
             if action in ('drop','edit','facts','history','all','forget','delete'):
                 db.execute('INSERT OR IGNORE INTO memory_upgrade VALUES(37)')
             if action!='list':self.recent.clear()
-            if action=='new':self.session=None
+            if action=='new':
+                db.execute('DELETE FROM restart_boundary')
+                db.execute('INSERT INTO restart_boundary SELECT coalesce(max(id),0) FROM turns')
+                self.session=None
             rows=db.execute('SELECT id,created,original,ja,reply,subtitle FROM turns ORDER BY id DESC LIMIT 31 OFFSET ?',
                             (page*30,)).fetchall()
             return dict(saved=saved,skipped=skipped,semantic_ready=self.index is not None,history=[[*r,suggest(r[2])] for r in rows[:30]],more=len(rows)>30,

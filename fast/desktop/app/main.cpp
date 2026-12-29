@@ -182,7 +182,7 @@ int main(int argc, char *argv[]) {
       auto *slider=panel.findChild<QSlider*>();
       auto fields=panel.findChildren<QComboBox*>();
       bool loaded=false,versions=false;
-      for(auto *box:fields)if(box->findText("V1.0")>=0 && box->findText("V1.1")>=0 && box->findText("V1.2")>=0)versions=true;
+      for(auto *box:fields)if(box->findText("V1.0")>=0 && box->findText("V1.1")>=0 && box->findText("V1.2")>=0 && box->findText("V1.3")>=0 && box->currentText()=="V1.3")versions=true;
       for(auto *box:fields)if(box->findText("生日")>=0)loaded=true;
       auto *recent=panel.findChild<QSpinBox*>("recentTurns");
       auto *semantic=panel.findChild<QCheckBox*>("semanticNotes");

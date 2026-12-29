@@ -47,10 +47,9 @@ void BackendClient::submit(const QString& userText) {
     payload["session"]=session;
 
 
-    payload["prompt_version"]=settings.value("prompt_version_38","1.2").toString();
+    payload["prompt_version"]=settings.value("prompt_version_38","1.3").toString();
     payload["cloud_recall"]=settings.value("cloud_recall",false).toBool();
     payload["temperature"]=settings.value("chat_temperature",0.6).toDouble();
-    payload["auto_temperature"]=settings.value("auto_temperature",false).toBool();
     payload["depth"]=settings.value("memory_depth",2).toInt();
     payload["window"]=settings.value("recent_turns",12).toInt();
     payload["semantic"]=settings.value("semantic_notes",true).toBool();

@@ -1,7 +1,7 @@
 """Offline lifecycle checks using only a temporary database."""
 import sqlite3, tempfile
 from pathlib import Path
-from journal import Life, date, DAY, closing, account, clock
+from life import Life, date, DAY, closing, account, clock
 
 def run():
     with tempfile.TemporaryDirectory() as tmp:
@@ -48,7 +48,7 @@ def run():
         call('segment',kind='专注',title='跨天',start=start-60,seconds=120)
         assert call('list',day=str(today-2*DAY))['timed']=={'跨天':60}
         from datetime import datetime
-        from journal import activity_window,window_context
+        from life import activity_window,window_context
         stamp=clock(today-DAY)+14*3600
         call('segment',kind='应用',title='编程',exe='private.exe',start=stamp,seconds=1200)
         life=Life(path)
@@ -65,3 +65,5 @@ def run():
         assert not call('list',day=str(today-DAY))['rows']
         print('life checks passed')
 if __name__=='__main__':run()
+
+

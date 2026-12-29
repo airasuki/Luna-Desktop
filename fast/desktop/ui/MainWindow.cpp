@@ -193,6 +193,7 @@ void MainWindow::connectSignals() {
   };
   plugins->reload();
   planner=new LunaPlanner(plugins);
+  startDiaryTimer(this);
   planner->openLife=[this]{
     QDialog dialog(planner);
     dialog.setWindowTitle("露娜 · 每日活动");dialog.resize(790,560);

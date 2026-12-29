@@ -23,10 +23,11 @@ home=root/'.luna-updates'
 exe='client/build/luna_diary.exe'
 media='client/build/LunaMedia.exe'
 voice={'fast/fast_voice.py','origin/gsv/service.py'}
-files={exe,media,*voice,*('fast/'+n+'.py' for n in 'cloud_chat luna_memory recall_index journal episodes affection semantic'.split()),
+extra=['fast/life.py', 'fast/familiar_v13.txt', 'fast/recency.py', 'fast/diary14.py', '使用说明.txt']
+files={exe,media,*extra,*voice,*('fast/'+n+'.py' for n in 'cloud_chat luna_memory recall_index journal episodes affection semantic'.split()),
        *('fast/personas_v11/'+n+'.txt' for n in '普通 疏远 熟悉 亲近 爱慕 已交往-主仆 已交往-恋人'.split())}
 def target(n):
-    if n==exe and (root/'.installed-350').exists() and not any((root/n).exists() for n in ['.installed-360','.installed-370','.installed-380','.installed-390','.installed-400','.installed-410']):
+    if n==exe and (root/'.installed-350').exists() and not any((root/n).exists() for n in ['.installed-360','.installed-370','.installed-380','.installed-390','.installed-400','.installed-410','.installed-420']):
         return root/'client/build/luna_memory35.exe'
     return root/n
 
@@ -76,6 +77,7 @@ def restore(folder):
     for n in sorted(files):
         if n in voice and not (folder/'includes-voice').is_file():continue
         if n==media and not (folder/'includes-media').is_file():continue
+        if n in extra and not (folder/'includes-42').exists():continue
         old=folder/n
         if old.exists(): write(target(n),old.read_bytes())
         else: target(n).unlink(missing_ok=True)
@@ -92,6 +94,7 @@ def apply(data):
             shutil.copy2(target(n),backup/n)
     (backup/'includes-voice').touch()
     (backup/'includes-media').touch()
+    (backup/'includes-42').touch()
     (backup/'ready').touch()
     pending=home/'pending'
     write(pending,backup.name.encode())
@@ -116,15 +119,15 @@ def rollback(pointer):
     print('已恢复更新前的程序文件。')
 
 def main():
-    if not (root/'Luna.cmd').is_file() or not target(exe).is_file() or not any(target(n).exists() for n in ['.installed-350','.installed-360','.installed-370','.installed-380','.installed-390','.installed-400','.installed-410']):
-        raise ValueError('请放到已安装的 3.5、3.6、3.7、3.8、3.9、4.0 或 4.1 版 Luna.cmd 旁边。')
+    if not (root/'Luna.cmd').is_file() or not target(exe).is_file() or not any(target(n).exists() for n in ['.installed-350','.installed-360','.installed-370','.installed-380','.installed-390','.installed-400','.installed-410','.installed-420']):
+        raise ValueError('请放到已安装的 3.5、3.6、3.7、3.8、3.9、4.0、4.1 或 4.2 版 Luna.cmd 旁边。')
     for path in [home,*[target(n) for n in files]]:
         if path.resolve()!=path: raise ValueError('安装路径包含链接，停止更新')
     home.mkdir(exist_ok=True)
     with (home/'lock').open('a+b') as lock:
         lock.seek(0)
         msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
-        print('露娜 4.1 更新工具 · 请先退出露娜及启动器。')
+        print('露娜 4.2 更新工具 · 请先退出露娜及启动器。')
         for port in (8000,9880):
             with socket.socket() as sock:
                 sock.settimeout(0.5)

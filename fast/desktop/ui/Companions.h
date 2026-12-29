@@ -692,7 +692,7 @@ public:
   QStringList hours;for(auto t:s.value("hours").toStringList())if(n-t.toLongLong()<3600)hours<<t;
   hours<<QString::number(n);s.setValue("hours",hours);s.setValue("date",today());s.setValue("count",count+1);
   s.setValue("last",n);s.setValue("kind/"+r,n);
-  QJsonObject data{{"reason",r},{"allow_game",gameMode()==Normal},{"environment",context()},{"recall",on("recall")},{"prompt_version",QSettings().value("prompt_version_38","1.2").toString()}};
+  QJsonObject data{{"reason",r},{"allow_game",gameMode()==Normal},{"environment",context()},{"recall",on("recall")},{"prompt_version",QSettings().value("prompt_version_38","1.3").toString()}};
   QNetworkRequest req(QUrl("http://127.0.0.1:8000/companion/visit"));
   req.setRawHeader("X-Luna-Desktop","1");req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
   req.setTransferTimeout(24000);
@@ -738,7 +738,7 @@ public:
 
 inline void Companions::panel(){
  QDialog d(QApplication::activeModalWidget()?QApplication::activeModalWidget():host);
- d.setWindowTitle("露娜 · 插件管理   4.1");d.resize(695,525);
+ d.setWindowTitle("露娜 · 插件管理   4.2");d.resize(695,525);
  d.setStyleSheet("QDialog{background:#f4f6fb;color:#202842} QListWidget,QPlainTextEdit,QLineEdit,QSpinBox,QComboBox{background:white;color:#233453;border:1px solid #dae1ec;border-radius:5px;padding:5px} QListWidget::item{padding:10px 6px} QListWidget::item:selected{background:#e3eaff;color:#2449a4} QLabel,QCheckBox{color:#243553} QPushButton{padding:6px 12px;border-radius:6px;background:#e2e9f9;color:#204180} QPushButton:hover{background:#ccdaf9} QScrollArea{border:0;background:transparent}");
  auto all=new QVBoxLayout(&d);all->setContentsMargins(20,18,20,16);
  auto top=new QLabel("陪伴插件     /     更改即时生效 · 关闭后停止对应任务");all->addWidget(top);
@@ -926,4 +926,5 @@ inline void Companions::panel(){
  });
  d.exec();s.sync();
 }
+
 
