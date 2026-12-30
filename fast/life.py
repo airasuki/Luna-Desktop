@@ -23,8 +23,16 @@ def resolve(text, today):
         return today+DAY*(offset+{'下':7,'上':-7,'这':0,'本':0,None:7 if offset<0 else 0}[m[1]])
     return None
 
-def topics(text):
+def event_tags(text):
     return {m.group() for m in re.finditer(r'数学分析|高数|英语|四级|六级|编程|复习|作业|考试|面试|运动|健身|游戏|羽毛球|游泳|学习|阅读|快递|出差|比赛|旅行|项目|成绩|论文|睡眠|上课|开会|生[日]|C\+\+',text)}
+
+def related(text,body):
+    """Match arbitrary shared terms for ledger reads, independent of event creation."""
+    from luna_memory import terms
+    if PRIVATE.search(text) or OTHER.search(text) or PRIVATE.search(body):return False
+    common=terms(text)&terms(body)
+    return bool(common-set('最近 之前 现在 觉得 怎么 上次 一下 昨天 时候 事情 那天 可以 主人 大人 那次 还有 真的 还是 自己 因为 想要 已经 明天 这次'.split()))
+
 
 def account(rows):
     # No inferred times for untimed entries. Each second belongs to at most one source.
@@ -93,8 +101,9 @@ class Life:
               id INTEGER PRIMARY KEY AUTOINCREMENT,topic TEXT,body TEXT,created TEXT,
               due TEXT,expires TEXT,state TEXT,source INTEGER,asked TEXT);
             CREATE INDEX IF NOT EXISTS live_events ON life_events(state,expires);
-            CREATE TRIGGER IF NOT EXISTS life_forget AFTER DELETE ON turns BEGIN
-              DELETE FROM life_events WHERE source=OLD.id;
+            DROP TRIGGER IF EXISTS life_forget;
+            CREATE TRIGGER life_forget AFTER DELETE ON turns BEGIN
+              UPDATE life_events SET source=NULL WHERE source=OLD.id;
             END;
             """)
             self.prune(db,date.today())
@@ -117,9 +126,9 @@ class Life:
     def observe(self,db,source,txt,today):
         if not self.settings(db).get('remember') or PRIVATE.search(txt) or OTHER.search(txt):return
         self.prune(db,today)
-        tags=topics(txt)
+        tags=event_tags(txt)
         current=db.execute("SELECT * FROM life_events WHERE state IN ('待后续','已询问') AND expires>=? ORDER BY id DESC",(today.isoformat(),)).fetchall()
-        matches=[r for r in current if tags & topics(r['body']) or r['topic'] in txt]
+        matches=[r for r in current if tags & event_tags(r['body']) or r['topic'] in txt]
         if not matches and len(current)==1 and re.search(r'^(?:我)?(?:(?:明天)?不考了|不要再提|改到|推迟|考完|收到|取消|不去了|已经好了|好多了|别再问|别提)',txt):
             matches=current
         if re.search(r'吗|[?？]|可能|也许|不一定|没打算|没说过|不想记|还没考完|未完成|没有取消|没取消|没解决',txt):return
@@ -175,7 +184,7 @@ class Life:
                 if summary:out.append(['本人确认的当日总结',day.isoformat(),summary[0][:550]])
             if not out and not auto:
                 for d,body in db.execute('SELECT day,body FROM life_summary ORDER BY day DESC LIMIT 90'):
-                    if topics(text)&topics(body):
+                    if related(text,body):
                         out.append(['已确认的总结',d,body[:350]])
                         break
             rows=db.execute("""SELECT * FROM life_events WHERE state='待后续' AND expires>=?
@@ -184,7 +193,7 @@ class Life:
                 if auto:
                     if r['created']>=today.isoformat() or (r['due'] and r['due']>today.isoformat()):continue
                     if db.execute('SELECT 1 FROM life_events WHERE asked=?',(today.isoformat(),)).fetchone():break
-                elif not (topics(text)&topics(r['body']) or r['topic'] in text or day and re.search('安排|约定|计划|提醒|什么事',text) and day.isoformat() in (r['due'],r['created'])):continue
+                elif not (related(text,r['body']) or r['topic'] in text or day and re.search('安排|约定|计划|提醒|什么事',text) and day.isoformat() in (r['due'],r['created'])):continue
                 out.append(['待确认，不假定结果',r['created'],r['body'],'约定日',r['due']])
                 if auto and candidate is not None:candidate.append((today.isoformat(),r['id']))
                 break

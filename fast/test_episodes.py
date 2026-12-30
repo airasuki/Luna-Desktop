@@ -26,7 +26,15 @@ def run():
         d.execute('UPDATE reflection_jobs SET done=1')
     add('我希望你监督我学习')
     j.process()
-    assert len(notes())==2 and '物理' not in str(notes()) and '捏造' not in str(notes())
+    # A fabricated selection must not fall back to automatically saving raw chat.
+    assert not notes()
+    # Seed pre-upgrade excerpts to check retention and retraction.
+    from luna_memory import put_note
+    with closing(m.connect()) as d,d:
+        for key in (2,3):
+            body=d.execute('SELECT original FROM turns WHERE id=?',(key,)).fetchone()[0]
+            put_note(d,body,body,'自动',key)
+            d.execute("INSERT INTO dated_notes VALUES(?, '近况',date('now','localtime'))",(key-1,))
     with closing(m.connect()) as d,d:
         episodes.upgrade(d);assert len(notes())==2
         d.execute("UPDATE dated_notes SET day='2020-01-01'")
@@ -38,7 +46,11 @@ def run():
         add(s)
     while j.process():pass
     assert notes()==['手动修改的笔记'],notes()
-    add('我领养了一只猫');j.process();assert len(notes())==2
+    add('我领养了一只猫');j.process();assert len(notes())==1
+    with closing(m.connect()) as d,d:
+        key=d.execute('SELECT max(id) FROM turns').fetchone()[0]
+        put_note(d,'我领养了一只猫','我领养了一只猫','自动',key)
+    assert len(notes())==2
     add('刚才是开玩笑的');j.process();assert len(notes())==1,notes()
     add('我的耳机坏了');j.process()
     key=m.manage('list')['history'][0][0]

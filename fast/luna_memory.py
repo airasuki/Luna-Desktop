@@ -154,12 +154,11 @@ class Memory:
             CREATE TRIGGER IF NOT EXISTS drop_auto AFTER DELETE ON sources BEGIN
               DELETE FROM automatic_fields WHERE field=OLD.field;
             END;
-            CREATE TRIGGER IF NOT EXISTS drop_notes BEFORE DELETE ON turns BEGIN
-              DELETE FROM notes WHERE turn_id=OLD.id;
-            END;
-            CREATE TRIGGER IF NOT EXISTS forget_source BEFORE DELETE ON turns BEGIN
-              DELETE FROM facts WHERE field IN(SELECT field FROM sources WHERE turn_id=OLD.id);
-              DELETE FROM sources WHERE turn_id=OLD.id;
+            DROP TRIGGER IF EXISTS drop_notes;
+            DROP TRIGGER IF EXISTS forget_source;
+            CREATE TRIGGER drop_notes BEFORE DELETE ON turns BEGIN
+              UPDATE notes SET turn_id=NULL WHERE turn_id=OLD.id;
+              UPDATE sources SET turn_id=NULL WHERE turn_id=OLD.id;
             END;
             """)
 
@@ -191,6 +190,14 @@ class Memory:
                             import logging
                             logging.exception('Semantic query failed')
                     rows=episodes.recall(db,text,rows)
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='rolling_memory'").fetchone():
+                    try:
+                        active=episodes.rolling(db,text,self.index if semantic else None)
+                    except Exception:
+                        import logging
+                        logging.exception('Recent memory unavailable')
+                        active=[]
+                    if active:rows=rows[:1]+active[:1]+rows[1:]+active[1:]
             block=recency.fit(rows,text,depth,count) if smart else idx.fit(rows,count,depth=depth)
         except sqlite3.OperationalError:pass
         return list(self.recent),block if smart or time.monotonic()-start<.100 else ''
@@ -224,24 +231,54 @@ class Memory:
                             self.reindex(db)
                         except ValueError:pass
 
-    def manage(self,action,field='',value='',key=0,page=0,confirmed=False,translate=None,picks=None):
+    def manage(self,action,field='',value='',key=0,page=0,confirmed=False,translate=None,picks=None,replace_guard=None):
         with closing(self.connect()) as db,db:
             if action=='preview':return {'preview':fact(field,value)}
             if action!='list' and not confirmed:raise ValueError('请先确认')
             saved=skipped=0
             if action=='batch_pick':
-                if not picks or len(picks)>24:raise ValueError('请选择 1 至 24 条记忆')
+                if not picks or (not replace_guard and len(picks)>96):raise ValueError('请选择 1 至 96 条记忆')
                 db.execute('BEGIN IMMEDIATE')
+                if replace_guard:
+                    replace_guard(db)
+                    db.execute('DELETE FROM notes')
+                    db.execute('DELETE FROM rolling_memory')
+                    db.execute('DELETE FROM memory_queue')
+                    db.execute('UPDATE reflection_jobs SET done=1 WHERE done=0 AND auto=1')
                 for item in picks:
                     source=item['key']
                     body=note_text(item['value'])
-                    if not db.execute('SELECT 1 FROM turns WHERE id=?',(source,)).fetchone():
+                    ids=sorted(set(item.get('ids') or [source]))
+                    kind=item.get('kind','聊天摘录')
+                    if source!=ids[-1] or len(ids)>300 or kind not in ('近期','长期','共同经历','聊天摘录'):
+                        raise ValueError('请刷新预览后重试')
+                    dates=db.execute("SELECT id,substr(created,1,10) FROM turns WHERE id IN ("+
+                                     ','.join('?' for _ in ids)+") ORDER BY id",ids).fetchall()
+                    if len(dates)!=len(ids):
                         raise ValueError('原聊天记录已删除，本批未写入。请取消勾选对应记忆后重试。')
-                    if db.execute('SELECT 1 FROM notes WHERE body=?',(body,)).fetchone():
-                        skipped+=1
-                        continue
-                    put_note(db,body,body,'聊天摘录',source)
+                    day=dates[-1][1]
+                    if kind=='近期':
+                        topic=f'历史整理-{source}'
+                        result=db.execute("""INSERT OR IGNORE INTO rolling_memory(topic,body,source,day,expires)
+                            SELECT ?,?,?,?,date(?,'+3 days') WHERE date(?,'+3 days')>date('now','localtime')
+                            AND NOT EXISTS(SELECT 1 FROM rolling_memory WHERE body=?)""",
+                            (topic,body,source,day,day,day,body))
+                        if not result.rowcount:
+                            skipped+=1
+                            continue
+                        db.executemany('INSERT INTO rolling_links VALUES(?,?)',[(topic,i) for i in ids])
+                    else:
+                        if db.execute('SELECT 1 FROM notes WHERE body=?',(body,)).fetchone():
+                            skipped+=1
+                            continue
+                        put_note(db,body,body,'聊天摘录',source)
+                        if kind!='聊天摘录':
+                            nid=db.execute('SELECT id FROM notes WHERE body=?',(body,)).fetchone()[0]
+                            db.execute('INSERT INTO dated_notes VALUES(?,?,?)',(nid,kind,day))
+                            db.executemany('INSERT INTO memory_links VALUES(?,?)',[(nid,i) for i in ids])
                     saved+=1
+                if replace_guard and not saved:
+                    raise ValueError('没有可保存的新记忆，已保留原内容。')
                 if saved:self.reindex(db)
             elif action in ('note','pick','edit'):
                 body=note_text(value)
@@ -250,6 +287,9 @@ class Memory:
                 put_note(db,body,translate(body) if translate else body,'聊天摘录' if action=='pick' else '手动',
                          key if action=='pick' else None,key if action=='edit' else 0)
                 self.reindex(db)
+            elif action=='drop_recent':
+                db.execute('DELETE FROM memory_queue WHERE source IN (SELECT source FROM rolling_links WHERE topic=(SELECT topic FROM rolling_memory WHERE id=?))',(key,))
+                db.execute('DELETE FROM rolling_memory WHERE id=?',(key,))
             elif action=='drop':
                 db.execute('DELETE FROM notes WHERE id=?',(key,))
             elif action=='remember':
@@ -272,9 +312,13 @@ class Memory:
                     db.execute('DELETE FROM facts')
                     db.execute('DELETE FROM sources')
                     db.execute('DELETE FROM notes')
+                    db.execute('DELETE FROM rolling_memory')
+                    db.execute('DELETE FROM memory_queue')
             elif action not in ('new','list'):raise ValueError('未知操作')
             if action in ('drop','edit','facts','history','all','forget','delete'):
                 db.execute('INSERT OR IGNORE INTO memory_upgrade VALUES(37)')
+            if action in ('history','facts','all') and db.execute("SELECT 1 FROM sqlite_master WHERE name='reflection_jobs'").fetchone():
+                db.execute('UPDATE reflection_jobs SET done=1 WHERE done=0')
             if action!='list':self.recent.clear()
             if action=='new':
                 db.execute('DELETE FROM restart_boundary')
@@ -282,8 +326,8 @@ class Memory:
                 self.session=None
             rows=db.execute('SELECT id,created,original,ja,reply,subtitle FROM turns ORDER BY id DESC LIMIT 31 OFFSET ?',
                             (page*30,)).fetchall()
-            return dict(saved=saved,skipped=skipped,semantic_ready=self.index is not None,history=[[*r,suggest(r[2])] for r in rows[:30]],more=len(rows)>30,
+            return dict(rolling=db.execute("SELECT id,day,body,expires FROM rolling_memory WHERE expires>date('now','localtime') ORDER BY source DESC").fetchall(),saved=saved,skipped=skipped,semantic_ready=self.index is not None,history=[[*r,suggest(r[2])] for r in rows[:30]],more=len(rows)>30,
                 fields={k:list(v[2]) for k,v in FIELDS.items()},
                 automatic=[a[0] for a in db.execute('SELECT field FROM automatic_fields')],
-                notes=db.execute('SELECT id,body,origin,updated,ja,turn_id FROM notes ORDER BY updated DESC,id DESC').fetchall(),
+                notes=db.execute('SELECT n.id,n.body,coalesce(d.kind,n.origin),n.updated,n.ja,n.turn_id FROM notes n LEFT JOIN dated_notes d ON d.note=n.id ORDER BY n.updated DESC,n.id DESC').fetchall(),
                 facts=db.execute('SELECT field,value FROM sources').fetchall())

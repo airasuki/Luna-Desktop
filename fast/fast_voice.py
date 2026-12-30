@@ -74,10 +74,31 @@ if str(args.device).startswith('cuda'):
     except Exception:
         logging.exception('Voice accelerator unavailable')
 
+def sustained_tone(wav,sr):
+    """Reject long, nearly stationary voiced spectra, ignoring pauses."""
+    import numpy as np
+    width=int(sr)//10
+    audio=np.asarray(wav,dtype=float).reshape(-1)
+    count=len(audio)//width
+    if count<20:return False
+    frames=audio[:count*width].reshape(count,width)
+    power=np.mean(frames**2,axis=1)
+    spectra=np.abs(np.fft.rfft(frames*np.hanning(width)))
+    spectra/=np.maximum(np.linalg.norm(spectra,axis=1,keepdims=True),1e-12)
+    similar=(spectra[1:]*spectra[:-1]).sum(axis=1)
+    stable=(similar>.9)&(power[1:]>max(1e-7,power.max()*.001))
+    return bool(np.max(np.convolve(stable,np.ones(19),mode='valid'))>=16)
+
+
 def render(text,lang,name=None):
     start=time.perf_counter()
-    sr,wav=svc.synth(args.ref_wav,args.ref_text,args.ref_lang,text,lang,
-        top_k=15,top_p=.6,temperature=.6,speed=1.,sample_steps=32)
+    for attempt in range(2):
+        sr,wav=svc.synth(args.ref_wav,args.ref_text,args.ref_lang,text,lang,
+            top_k=15,top_p=.6,temperature=.6,speed=1.,sample_steps=32)
+        if not sustained_tone(wav,sr):break
+        logging.warning('Stationary tone detected during synthesis (attempt %d)',attempt+1)
+    else:
+        raise RuntimeError('Repeated stationary tone in voice output')
     if name:
         path=directory/name
         sf.write(path,wav,sr)

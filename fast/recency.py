@@ -29,15 +29,13 @@ def query(q,recent):
 
 def fit(rows,q,depth,count):
     explicit=bool(re.search('以前|之前|记得|上次|曾经|平时|通常|过去|说过|回忆',q))
-    if episodes.PRIVATE.search(q) or episodes.STOP.search(q) or episodes.OTHER.search(q):return ''
+    if episodes.PRIVATE.search(q) or episodes.STOP.search(q) or episodes.OTHER_QUERY.search(q):return ''
     cap=min([0,2,5,8][depth],8 if explicit and len(q)>28 else 5 if explicit else 2)
     keys=lambda s:set(re.findall(r'(?=([\u4e00-\u9fff]{2}))',s))-set('之前 以前 记得 还记 什么 你说 我的 我想 这个 那个 今天 现在 让我 你的 我们 时候 怎么 说过 露娜 大人 一下 天晚 主人 觉得 你觉 的时 我一 一个 给我 是我 刚才 说的 个项 我会 会把 我要 想要 说了 晚上 那么 的事 的话 我主 我说 我是 记不 不记 我在 在做 这样 事情 当时 我觉 一会 会儿 你是 对我 对你 我自 自己 这句 娜大 做了'.split())
     if re.search('接着上句|刚才说的|以后.{0,12}先别',q):return ''
     out=[];seen=set()
     for i,s in rows:
         k=keys(s)
-        common=keys(q)&k
-        if s.startswith('メモ：') and not (len(common)>=(1 if explicit else 2) or episodes.tags(q)&episodes.tags(s)):continue
         if episodes.rejects(s,q) or any(len(k&a)>.75*max(1,min(len(k),len(a))) for a in seen):continue
         if count(''.join(out)+s)>[0,180,520,850][depth]:continue
         out.append('\n・'+s);seen.add(frozenset(k))

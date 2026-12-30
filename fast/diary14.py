@@ -24,10 +24,7 @@ class Book:
                 DELETE FROM diary_previous WHERE day=OLD.day;
                 INSERT OR REPLACE INTO diary_days VALUES(OLD.day,1);
             END;
-            CREATE TRIGGER IF NOT EXISTS forget_previous AFTER DELETE ON turns BEGIN
-                DELETE FROM diary_previous WHERE day=substr(OLD.created,1,10);
-                INSERT OR REPLACE INTO diary_days VALUES(substr(OLD.created,1,10),1);
-            END;
+            DROP TRIGGER IF EXISTS forget_previous;
             """)
     def material(self,db,day,extra,auto):
         sql="SELECT original,subtitle FROM turns t WHERE substr(created,1,10)=?"

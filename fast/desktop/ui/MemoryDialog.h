@@ -30,7 +30,7 @@ class MemoryDialog : public QDialog {
   QLabel availability;
   QLabel info,notice;
   QCheckBox save{"保存聊天记录"},allow{"允许手动写入"},automatic{"自动记忆"};
-  QListWidget history,facts,notes,diaries;
+  QListWidget history,facts,notes,diaries,rolling;
   QCheckBox diary{"每天写日记"};
   QLineEdit search;
   QPushButton createNote{"新增记忆"},editNote{"编辑选中记忆"},excerpt{"摘录到记忆库"};
@@ -108,7 +108,7 @@ class MemoryDialog : public QDialog {
       auto o=items.at(i).toObject();
       bool checked=list->item(i)->checkState()==Qt::Checked;
       o["checked"]=checked;items[i]=o;
-      if(checked)picks.append(QJsonObject{{"key",o["id"]},{"value",o["text"]}});
+      if(checked)picks.append(QJsonObject{{"key",o["id"]},{"value",o["text"]},{"kind",o["kind"]},{"ids",o["ids"]}});
     }
     if(picks.isEmpty())return;
     data["items"]=items;pendingReview=data;
@@ -119,10 +119,10 @@ class MemoryDialog : public QDialog {
     QNetworkRequest req(QUrl("http://127.0.0.1:8000/memory"));
     req.setHeader(QNetworkRequest::ContentTypeHeader,"application/json");
     req.setRawHeader("X-Luna-Desktop","1");
-    req.setTransferTimeout(obj["action"].toString()=="review"?1200000:30000);
+    req.setTransferTimeout(obj["action"].toString()=="rebuild"?0:obj["action"].toString()=="review"?1200000:30000);
     obj["page"]=page;
     setEnabled(false);
-    notice.setText("正在读取本机数据库…");
+    notice.setText(obj["action"].toString()=="rebuild"?"正在分批重建记忆，请暂时不要聊天或编辑记忆…":"正在读取本机数据库…");
     auto *r=net.post(req,QJsonDocument(obj).toJson());
     connect(r,&QNetworkReply::finished,this,[this,r,obj]() mutable {
       r->deleteLater();
@@ -137,6 +137,8 @@ class MemoryDialog : public QDialog {
         return;
       }
       notice.setText("记录保存在本机，未加密。修改或删除记忆会重置短期上下文。");
+      if(data.contains("backup"))QMessageBox::information(this,"重建完成",
+        QString("已保存 %1 条记忆，原对话保留。旧数据库备份在 %2").arg(data["saved"].toInt()).arg(data["backup"].toString()));
       if(data.contains("items")){showReview(data);return;}
       if(data.contains("preview")){
         const auto prompt=QString("确认记住你的%1为“%2”？\n%3\n同类旧值将被替换。")
@@ -158,7 +160,13 @@ class MemoryDialog : public QDialog {
         auto *entry=new QListWidgetItem("【"+a[2].toString()+"】 "+a[3].toString()+"\n"+a[1].toString(),&notes);
         entry->setData(Qt::UserRole,a[0].toInt());
         entry->setData(Qt::UserRole+1,a[1].toString());
-        entry->setToolTip(Qt::convertFromPlainText(a[4].toString()+(a[5].isNull()?"":"\n关联原聊天，删除原记录时会一起删除")));
+        entry->setToolTip(Qt::convertFromPlainText(a[4].toString()+(a[5].isNull()?"":"\n原聊天和记忆可分别删除")));
+      }
+      rolling.clear();
+      for(auto item:data["rolling"].toArray()){
+        auto a=item.toArray();
+        auto *entry=new QListWidgetItem(a[1].toString()+"  ·  "+a[3].toString()+" 到期\n"+a[2].toString(),&rolling);
+        entry->setData(Qt::UserRole,a[0].toInt());
       }
       diaries.clear();
       for(auto item:data["diaries"].toArray()){
@@ -211,7 +219,7 @@ class MemoryDialog : public QDialog {
   void noteEditor(QString action,int key=0,QString text={}){
     bool ok=false;
     const QString prompt=action=="note"?"填写一句事实或经历，建议写明日期和人物。":
-       "可修改为一句重要的事实或经历。关联原聊天的记忆会随原记录删除。";
+       "可修改为一句重要的事实或经历。删除原聊天会保留这条记忆。";
     auto body=QInputDialog::getMultiLineText(this,"保存到记忆库",prompt+"\n2 至 120 字，请勿填写密码或指令。",text,&ok).simplified();
     if(!ok)return;
     search.clear();
@@ -295,7 +303,7 @@ public:
     allow.setChecked(settings.value("allow_memory",true).toBool());enableWrite(allow.isChecked());
     automatic.setChecked(settings.value("auto_memory",true).toBool()&&save.isChecked());
     automatic.setEnabled(save.isChecked());
-    automatic.setToolTip("通过 DeepSeek 在后台提取重要信息和更新自动资料，手动资料优先。会额外消耗 API 用量。");
+    automatic.setToolTip("DeepSeek 分批整理近期进展，次日分别筛选长期记忆和共同经历，再合并核对（日终每批三次请求）。明确要求优先处理，手动资料优先。会额外消耗 API 用量。");
     connect(&automatic,&QCheckBox::toggled,this,[this](bool on){settings.setValue("auto_memory",on);});
     connect(&save,&QCheckBox::toggled,this,[this](bool on){QSignalBlocker guard(&automatic);automatic.setEnabled(on);automatic.setChecked(on && settings.value("auto_memory",true).toBool());});
     diary.setChecked(settings.value("daily_diary",true).toBool());
@@ -315,6 +323,17 @@ public:
     tabs->addTab(log,"聊天记录");tabs->addTab(mem,"个人资料");tabs->addTab(book,"记忆库");
     auto *display=new QWidget;
     tabs->addTab(display,"外观与操作");
+    auto *recentPage=new QWidget;
+    tabs->addTab(recentPage,"近期记忆");
+    auto *recentLayout=new QVBoxLayout(recentPage);
+    recentLayout->addWidget(new QLabel("近期摘要保留三个自然日。同一事项更新进展，过期后自动清理。"));
+    rolling.setWordWrap(true);
+    recentLayout->addWidget(&rolling);
+    auto *forgetRecent=new QPushButton("删除选中摘要");
+    recentLayout->addWidget(forgetRecent);
+    connect(forgetRecent,&QPushButton::clicked,this,[this]{
+      if(auto *i=rolling.currentItem())removeData("drop_recent","删除这条近期摘要？原始聊天会保留。",i->data(Qt::UserRole).toInt());
+    });
     auto *journalPage=new QWidget;
     tabs->addTab(journalPage,"露娜日记");
     auto *journalLayout=new QVBoxLayout(journalPage);
@@ -338,16 +357,22 @@ public:
     appearance=new QFormLayout(display);
     appearance->setContentsMargins(22,22,22,22);appearance->setSpacing(18);
     auto *n=new QVBoxLayout(book);
-    search.setPlaceholderText("搜索内容、日期或来源（自动、手动、聊天摘录）");
+    search.setPlaceholderText("搜索内容、日期或来源（长期、共同经历、手动、聊天摘录）");
     n->addWidget(&search);
     notes.setWordWrap(true);notes.setSpacing(5);notes.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     n->addWidget(&notes);
     connect(&search,&QLineEdit::textChanged,this,[this](QString q){filterNotes(q);});
     auto *tools=new QHBoxLayout;n->addLayout(tools);
     tools->addWidget(&createNote);tools->addWidget(&editNote);button(tools,"重新整理历史记忆",[this]{
-      if(QMessageBox::question(this,"整理历史记忆","将最近最多 200 条用户消息发给 DeepSeek，分别整理偏好和事件，再合并核对。消耗 API 用量。只生成预览，不自动保存。继续吗？",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)
+      if(QMessageBox::question(this,"整理历史记忆","将最近最多 300 轮朝日原话和露娜中文字幕发给 DeepSeek，分三类整理再合并核对，共六次请求。消耗 API 用量。只生成预览，不自动保存。继续吗？",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)
         ask({{"action","review"},{"confirmed",true}});
     });tools->addStretch();
+    auto *rebuild=new QHBoxLayout;n->addLayout(rebuild);
+    button(rebuild,"一键重建记忆库…",[this]{
+      if(!allow.isChecked()){QMessageBox::information(this,"记忆权限","请先允许手动记忆。");return;}
+      if(QMessageBox::question(this,"覆盖现有记忆？","将全部已保存的对话（朝日原话和露娜中文字幕）分批发送给 DeepSeek，每批 6 次请求，会产生 API 费用。长消息会截短。\n先在本地保留未加密的完整数据库备份，再替换近期记忆和全部记忆库笔记（含手写笔记）。原对话、个人资料和日记保留。整理期间请暂时不要聊天或编辑。继续吗？",QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)
+        ask({{"action","rebuild"},{"confirmed",true}});
+    });rebuild->addStretch();
     connect(&createNote,&QPushButton::clicked,this,[this]{noteEditor("note");});
     connect(&editNote,&QPushButton::clicked,this,[this]{
       if(auto *i=notes.currentItem())noteEditor("edit",i->data(Qt::UserRole).toInt(),i->data(Qt::UserRole+1).toString());
@@ -373,7 +398,7 @@ public:
       preview(pair[0].toString(),pair[1].toString(),row[0].toInt());
     });
     button(bar,"删除选中记录",[this]{
-      if(history.currentRow()>=0)removeData("delete","删除这轮对话及从中确认的记忆？",rows.at(history.currentRow()).toArray()[0].toInt());
+      if(history.currentRow()>=0)removeData("delete","只删除这轮对话？已保存的记忆和日记会保留。",rows.at(history.currentRow()).toArray()[0].toInt());
     });
     m->addWidget(new QLabel("每类保留一条。自动资料会随明确的新信息更新，手动资料优先。其他内容请到记忆库添加。"));
     m->addWidget(&facts);
@@ -393,8 +418,8 @@ public:
     button(bottom,"清空全部长期记忆",[this]{removeData("facts","清空个人资料和记忆库中的全部内容？");});
     layout->addWidget(&notice);
     auto *footer=new QHBoxLayout;layout->addLayout(footer);
-    button(footer,"清空记录",[this]{removeData("history","删除全部聊天记录以及关联的自动记忆、聊天摘录和个人资料？");});
-    button(footer,"清空记录和记忆",[this]{removeData("all","删除全部聊天记录和所有长期记忆？");});
+    button(footer,"清空记录",[this]{removeData("history","只删除全部聊天记录？已保存的记忆、资料和日记会保留。");});
+    button(footer,"清空记录和记忆",[this]{removeData("all","删除全部聊天记录、记忆、资料、日记和活动记录？");});
     footer->addStretch();button(footer,"完成",[this]{accept();});
     for(auto *b:findChildren<QPushButton*>())b->setAutoDefault(false);
     ask({{"action","list"}});

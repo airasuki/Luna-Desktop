@@ -41,7 +41,7 @@ public:
     QDate praised;
     QString timerCue;
     qint64 nextSpeech=0;
-    QString lastNotice;
+    QString lastNotice, lastFocusOpening;
     QLabel *status=new QLabel;
     bool preparing=false;
     QComboBox *subjects=new QComboBox;
@@ -573,6 +573,7 @@ public:
             else timerCue.clear();
             if(zh.isEmpty()){zh=cue.reason+" · "+cue.title;mood="<E:serious>";}
             lastNotice=zh;
+            if(cue.reason=="开始专注")lastFocusOpening=zh;
             pet->greeting=zh;
             nextSpeech=now()+18;
             changed();
@@ -581,7 +582,7 @@ public:
         if(!natural->isChecked()){finish({},{},{});return;}
         preparing=true;
         schedule();
-        QJsonObject data{{"reason",cue.reason},{"title",cue.title},{"progress",info},{"previous",pet->on("recall")?lastNotice.left(120):QString()},
+        QJsonObject data{{"reason",cue.reason},{"title",cue.title},{"progress",info},{"previous",pet->on("recall")?(cue.reason=="开始专注"?lastFocusOpening:lastNotice).left(120):QString()},
           {"environment",pet->context().left(1500)},{"recall",pet->on("recall")},
           {"prompt_version",QSettings().value("prompt_version_38","1.3").toString()}};
         QNetworkRequest req(QUrl(qApp->arguments().contains("--check-planner")?

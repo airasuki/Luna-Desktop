@@ -7,14 +7,17 @@ sys.path.append(str(ROOT/'semantic-deps'))
 
 OTHER=r'朋友的|我朋友|我的朋友|同事|我[爸妈哥姐弟妹]|[他她]的|露娜的|^露娜喜欢|あなたの|友達の|ルナの|姉の|彼女の'
 STALE=r'取消|作废|失效|不再有效|已过期|改期|取り消|キャンセル|中止|期限切れ|(?:以前|曾经|过去)(?:说|很|最)?喜欢|昔は.*好き'
-GROUPS=[r'考试|入学|录取|考上|考研|受験|合格|試験',r'电影|影院|映画|シネマ',
-        r'面试|应聘|就职|面接|就職',r'猫|ねこ|ネコ',r'旅行|旅游|出游|旅先|旅に',
-        r'毕业论文|論文|通宵|徹夜',r'礼服|衣服|ドレス|洋服|洋装',r'初次|初めて会|出会|第一次见|相遇',
-        r'约定|约好|約束|安排|予定',r'生日|誕生日',r'咖啡|コーヒー',r'图书馆|図書館',
-        r'毕业|卒業',r'宠物|ペット',r'搬家|搬到|引っ越',r'演唱会|ライブ|コンサート',
-        r'喜欢喝|爱喝|饮料|好きな飲み物|好みの飲み物']
-def groups(s):
-    return {i for i,p in enumerate(GROUPS) if re.search(p,s)}
+
+QUESTION=re.compile(r'[?？]|吗|哪|什么|怎么|为什么|记得|之前|以前|上次|曾经|多少|何|いつ|覚え')
+
+
+def needs_memory(q):
+    """Suppress routine status updates without relying on a topic dictionary."""
+    import episodes
+    if episodes.blocked(q) or re.search(OTHER+'|你的|你自己|你喜欢|君の',q):return False
+    if QUESTION.search(q):return True
+    return not re.search(r'^(?:主人|露娜|大人|[，、！! ])*(?:早安|晚安|你好|谢谢|早上好|嗯|好的)[呀啊啦哦~！!。 ]*$|^我(?:现在|再|先|准备|马上|这就|等会儿)',q)
+
 
 class Index:
     def __init__(self):
@@ -46,40 +49,46 @@ class Index:
         return len(missing)
 
     def search(self,db,text,ja,lex):
-        if re.search(OTHER+'|你的|你自己|你喜欢|君の',text):return []
+        import episodes
+        if not needs_memory(text):return []
         if not db.execute('SELECT 1 FROM e5_cache LIMIT 1').fetchone():return lex
         db.enable_load_extension(True)
         try:self.vec.load(db)
         finally:db.enable_load_extension(False)
         query=self.encode('query: '+text)
-        candidates=db.execute("""SELECT note,1-vec_distance_cosine(vector,?) AS score
-                       FROM e5_cache ORDER BY score DESC LIMIT 20""",(query,)).fetchall()
-        scores=dict(candidates)
-        # Cross-language scores run lower. A substantial lead over unrelated
-        # alternatives is stronger evidence than an absolute cutoff alone.
+        rows=db.execute("""SELECT n.id,n.body,n.ja,d.day,d.kind,
+                1-vec_distance_cosine(e.vector,?) AS score FROM e5_cache e
+                JOIN notes n ON n.id=e.note LEFT JOIN dated_notes d ON d.note=n.id
+                ORDER BY score DESC,n.id DESC LIMIT 32""",(query,)).fetchall()
+        if not rows:return lex
+        explicit=re.search('以前|曾经|之前|上次|那时|过去|还记得|上回|当时|覚えて',text)
+        keys={i for i,_ in lex}
         japanese=bool(re.search('[ぁ-んァ-ヶ]',text))
-        distinct=None
-        if len(candidates)>=3:
-            (first,best),(_,runner)=candidates[:2]
-            if best-runner>=.045 and best>=(.76 if japanese else .85):
-                distinct=first
-        keys={n for n,_ in lex}
-        selected=[]
-        tags=groups(text+' '+ja)
-        for k in keys | scores.keys():
-            body,jp,origin=db.execute('SELECT body,ja,origin FROM notes WHERE id=?',(k,)).fetchone()
-            if re.search(OTHER+'|'+STALE,body):continue
-            similarity=scores.get(k,0)
-            common=tags & groups(body+' '+jp)
-            if k not in keys and not common and k!=distinct and similarity<.89:continue
-            if tags and not common and k not in keys:continue
-            if not common and k not in keys and not re.search('我|记得|以前|前に|私|覚え|[？?]',text):continue
-            if not common and k in keys and tags and similarity<.85:continue
-            score=similarity+.09*(k in keys)+.12*len(common)+.02*(origin!='自动')
-            selected.append((score,k,'メモ：'+jp))
-        selected.sort(reverse=True)
-        # A borderline semantic match alone is insufficient for a second memory.
-        return [(k,n) for score,k,n in selected[:4] if score>=selected[0][0]-.065]
+        # Cosine levels vary by query. Require separation from the candidate
+        # background as well as a floor. Lexical evidence only breaks near ties.
+        background=rows[len(rows)//2][-1]
+        question=bool(QUESTION.search(text))
+        usable=[row for row in rows
+                if episodes.eligible(row[1],row[3],row[4],explicit)
+                and not re.search(OTHER+'|'+STALE,row[1])
+                and not episodes.rejects(row[1],text)]
+        ranked=[]
+        for i,body,jp,day,kind,score in usable:
+            if not episodes.supports(text,body):continue
+            match=i in keys
+            # A quantity mismatch must not promote a distant runner-up.
+            if score<usable[0][-1]-.01:continue
+            if japanese:
+                floor,margin=.72,.04
+            elif match:
+                floor,margin=.855,.012
+            else:
+                floor,margin=.87,.019 if question else .04
+            if score<floor or (len(rows)>=6 and score-background<margin):continue
+            ranked.append((score+.003*match,i,'メモ：'+jp))
+        ranked.sort(reverse=True)
+        if not ranked:return []
+        return [(i,s) for score,i,s in ranked[:2] if score>=ranked[0][0]-.003]
 
 def start(db_path):
     try:
@@ -95,10 +104,9 @@ def enhance(memory,q,depth,local,complete):
     """Optional second pass over local vectors. Do not write chat or cache here."""
     import json
     import episodes
-    from datetime import date
     from luna_memory import find_notes
     from recall_index import fit
-    if not depth or not memory.index or episodes.PRIVATE.search(q):
+    if not depth or not memory.index or not needs_memory(q):
         return local
     if local and 'メモ：' not in local:
         return local  # typed profile fields have priority
@@ -118,8 +126,7 @@ def enhance(memory,q,depth,local,complete):
     first,extra=grams(q),grams(' '.join(hints))
     ranks=[]
     for i,s,v,day,kind in cache:
-        if episodes.PRIVATE.search(s):continue
-        if day and not explicit and (date.today()-date.fromisoformat(day)).days>(90 if kind=='偏好' else 14):continue
+        if not episodes.eligible(s,day,kind,explicit) or not episodes.supports(q,s) or re.search(OTHER+'|'+STALE,s):continue
         scores=[float(idx.np.frombuffer(v,dtype='float32')@a) for a in vs]
         tokens=grams(s)
         weight=.65*scores[0]+.35*max(scores)+.045*min(len(first&tokens),3)+.018*min(len(extra&tokens),3)
